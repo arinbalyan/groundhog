@@ -75,8 +75,8 @@ describe("SimNetwork", () => {
     const connId = net.connect("client", 20, "server", 4000);
     env.runAll();
     expect(env.deliveries).toEqual([
-      { node: "server", event: expect.objectContaining({ type: "net.accept", connId, serverHandle: 10 }) },
-      { node: "client", event: { type: "net.connected", connId } },
+      { node: "server", event: expect.objectContaining({ type: "net.accept", connId, serverHandle: 10, side: "server" }) },
+      { node: "client", event: { type: "net.connected", connId, side: "client" } },
     ]);
   });
 
@@ -100,8 +100,8 @@ describe("SimNetwork", () => {
     net.write(connId, "client", "b");
     env.runAll();
     expect(env.data("server")).toEqual([
-      { type: "net.data", connId, data: "a", streamSeq: 0 },
-      { type: "net.data", connId, data: "b", streamSeq: 1 },
+      { type: "net.data", connId, side: "server", data: "a", streamSeq: 0 },
+      { type: "net.data", connId, side: "server", data: "b", streamSeq: 1 },
     ]);
   });
 
@@ -127,8 +127,8 @@ describe("SimNetwork", () => {
     net.write(connId, "client", "twice");
     env.runAll();
     expect(env.data("server")).toEqual([
-      { type: "net.data", connId, data: "twice", streamSeq: 0 },
-      { type: "net.data", connId, data: "twice", streamSeq: 0 },
+      { type: "net.data", connId, side: "server", data: "twice", streamSeq: 0 },
+      { type: "net.data", connId, side: "server", data: "twice", streamSeq: 0 },
     ]);
   });
 
@@ -153,7 +153,7 @@ describe("SimNetwork", () => {
     net.onNodeCrash("server");
     expect(env.deliveries).toContainEqual({
       node: "client",
-      event: { type: "net.error", connId, code: "ECONNRESET", message: "peer server crashed" },
+      event: { type: "net.error", connId, side: "client", code: "ECONNRESET", message: "peer server crashed" },
     });
     expect(() => net.listen("server", 10, 4000)).not.toThrow();
   });
@@ -166,7 +166,7 @@ describe("SimNetwork", () => {
     net.destroy(connId, "client");
     expect(env.deliveries).toContainEqual({
       node: "server",
-      event: { type: "net.error", connId, code: "ECONNRESET", message: "connection destroyed" },
+      event: { type: "net.error", connId, side: "server", code: "ECONNRESET", message: "connection destroyed" },
     });
     expect(() => net.write(connId, "client", "x")).toThrow(/closed/);
   });

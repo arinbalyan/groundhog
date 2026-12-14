@@ -107,6 +107,10 @@ class HttpSocket extends stream.Duplex {
     return this.sim.remoteAddress;
   }
 
+  get connecting(): boolean {
+    return this.sim.connecting;
+  }
+
   get remotePort(): number {
     return this.sim.remotePort;
   }
@@ -191,8 +195,9 @@ export function installHttp(): void {
       return server;
     }) as unknown as typeof server.close;
     server.address = (() => {
-      const address = simServer?.address();
-      return address ?? { address: "0.0.0.0", family: "IPv4", port: 0 };
+      // Real servers return null before listen(); supertest relies on that to
+      // decide whether it must start the server itself.
+      return simServer ? simServer.address() : null;
     }) as typeof server.address;
     return server;
   }) as unknown as typeof http.createServer;
@@ -207,6 +212,22 @@ export function installHttp(): void {
     req.end();
     return req;
   }) as typeof http.get;
+
+  // http.Agent bypasses options.createConnection: it calls
+  // Agent.prototype.createConnection, which normally dials the real network.
+  // Point both the plain and TLS agents at the simulated socket.
+  const makeConnection = (options: { port?: number | string; host?: string; hostname?: string }): net.Socket => {
+    const port = Number(options.port ?? 80);
+    const host = options.host ?? options.hostname ?? "localhost";
+    return new HttpSocket(net.connect(port, host) as unknown as SimLike) as unknown as net.Socket;
+  };
+  for (const Agent of [http.Agent, https.Agent]) {
+    if (Agent && Agent.prototype && "createConnection" in Agent.prototype) {
+      (Agent.prototype as unknown as { createConnection: unknown }).createConnection = function (options: unknown) {
+        return makeConnection(options as never);
+      };
+    }
+  }
 
   // TLS is not modeled: inside the virtual world https uses the same
   // plaintext path. The data never leaves the simulated process.

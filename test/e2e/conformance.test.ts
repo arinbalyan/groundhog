@@ -46,6 +46,22 @@ describe("conformance fixtures", () => {
   );
 
   it(
+    "resolves loopback to the calling node over HTTP",
+    async () => {
+      const cwd = path.resolve("test/fixtures/http");
+      const scenario = parseScenario({
+        name: "http-loopback",
+        seed: 1,
+        maxTimeMs: 10_000,
+        cwd,
+        nodes: [{ id: "app", command: ["node", "loopback.js"] }],
+      });
+      await expectDeterministic(scenario);
+    },
+    120_000,
+  );
+
+  it(
     "runs fs streams, cp, rm and dirents on the virtual disk deterministically",
     async () => {
       const cwd = path.resolve("test/fixtures/fs");
