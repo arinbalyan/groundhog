@@ -7,7 +7,7 @@
 - [x] 0.3 Initialize OpenSpec and fill `openspec/project.md`
 - [x] 0.4 Draft `proposal.md`, `design.md`, delta specs and this task list
 - [x] 0.5 Scaffold npm workspaces, TypeScript configs and package manifests
-- [ ] 0.6 Commit the foundation
+- [x] 0.6 Commit the foundation
 
 ## 1. Protocol (`packages/protocol`)
 
@@ -86,4 +86,4 @@
 - [x] 10.2 E2E replay and shrink test on the example bug
 - [x] 10.3 `docs/architecture.md`, `docs/protocol.md`, `docs/shim-inventory.md`
 - [x] 10.4 Full `npm run build && npm test && npm run test:e2e` green
-- [ ] 10.5 Update checkboxes, validate OpenSpec, archive `add-groundhog-mvp`
+- [x] 10.5 Update checkboxes, validate OpenSpec, archive `add-groundhog-mvp`
