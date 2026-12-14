@@ -1,5 +1,6 @@
 import * as net from "node:net";
 import { PROTOCOL_VERSION } from "@groundhog/protocol";
+import { buggify, check } from "./api";
 import { grantOf, resultOf, send } from "./channel";
 import { install } from "./install";
 import { dispatchEvent, hasPendingWork, runtime, setPendingWorkListener } from "./state";
@@ -34,6 +35,15 @@ const hello = resultOf<HelloInfo>(
 runtime.nodeId = hello.nodeId;
 runtime.seed = hello.seed;
 runtime.appRoot = hello.appRoot;
+
+// The application-facing API. `check` and `buggify` already talk to the host;
+// `log` goes through the same control channel as console output.
+(globalThis as Record<string, unknown>).groundhog = {
+  check,
+  buggify,
+  log: (message: string) => resultOf(send({ op: "log", level: "log", message: String(message) })),
+  nodeId: hello.nodeId,
+};
 
 // The grant already carries each event; drain the event pipe so the host never
 // blocks on a full pipe.

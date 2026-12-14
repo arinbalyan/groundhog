@@ -643,6 +643,7 @@ export class Host implements SimEnv {
       case "writeFile":
       case "appendFile":
       case "mkdir":
+      case "rmdir":
       case "unlink":
       case "rename":
         return latency.writeMs;
@@ -725,6 +726,9 @@ export class Host implements SimEnv {
       }
       case "mkdir":
         node.disk.mkdir(call.path, call.recursive);
+        return {};
+      case "rmdir":
+        node.disk.rmdir(call.path);
         return {};
       case "unlink":
         node.disk.unlink(call.path);

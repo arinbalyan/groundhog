@@ -387,6 +387,29 @@ export class VirtualDisk {
     throw new DiskError("ENOENT", `no such file: ${key}`);
   }
 
+  rmdir(path: string): void {
+    const key = this.resolveFinal(path);
+    if (key === "/" || key === this.normalize(this.root)) throw new DiskError("EBUSY", `cannot remove root directory: ${key}`);
+    if (this.symlinks.has(key) || this.files.has(key)) throw new DiskError("ENOTDIR", `not a directory: ${key}`);
+    if (!this.dirs.has(key)) throw new DiskError("ENOENT", `no such directory: ${key}`);
+    const prefix = `${key}/`;
+    for (const candidate of [...this.files.keys(), ...this.dirs, ...this.symlinks.keys()]) {
+      if (candidate !== key && candidate.startsWith(prefix)) throw new DiskError("ENOTEMPTY", `directory not empty: ${key}`);
+    }
+    try {
+      const entries = realFs.readdirSync(key);
+      if (entries.some((name) => !this.shadowed.has(`${prefix}${name}`))) {
+        throw new DiskError("ENOTEMPTY", `directory not empty: ${key}`);
+      }
+    } catch (error) {
+      if (error instanceof DiskError) throw error;
+      // The real directory does not exist; the virtual view is authoritative.
+    }
+    this.dirs.delete(key);
+    // Never delete the host's real directory: hide it from the virtual view instead.
+    if (this.realStats(key)) this.shadowed.add(key);
+  }
+
   rename(from: string, to: string): void {
     const src = this.resolveFinal(from);
     const dst = this.resolveFinal(to);

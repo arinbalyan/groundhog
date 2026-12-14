@@ -116,4 +116,23 @@ describe("VirtualDisk", () => {
     d.mkdir("/sim/dir", false);
     expect(() => d.writeFile("/sim/dir", Buffer.from("x"), 0)).toThrow(/is a directory/);
   });
+
+  it("rmdir removes an empty directory", () => {
+    const d = disk();
+    d.mkdir("/sim/dir", false);
+    d.rmdir("/sim/dir");
+    expect(d.exists("/sim/dir")).toBe(false);
+  });
+
+  it("rmdir refuses a non-empty directory", () => {
+    const d = disk({ "/sim/dir/a": "x" });
+    expect(() => d.rmdir("/sim/dir")).toThrow(/not empty/);
+  });
+
+  it("rmdir rejects files, missing paths and the root", () => {
+    const d = disk({ "/sim/a": "x" });
+    expect(() => d.rmdir("/sim/a")).toThrow(/not a directory/);
+    expect(() => d.rmdir("/sim/nope")).toThrow(/no such directory/);
+    expect(() => d.rmdir("/sim")).toThrow(/root directory/);
+  });
 });

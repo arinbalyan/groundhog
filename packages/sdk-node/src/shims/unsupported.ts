@@ -1,9 +1,8 @@
 import childProcess = require("node:child_process");
 import cluster = require("node:cluster");
 import dgram = require("node:dgram");
-import http = require("node:http");
+import fs = require("node:fs");
 import http2 = require("node:http2");
-import https = require("node:https");
 import tls = require("node:tls");
 import workerThreads = require("node:worker_threads");
 
@@ -42,8 +41,55 @@ export function installUnsupported(): void {
   );
   block(workerThreads, ["Worker"], "worker_threads");
   block(cluster, ["fork", "setupPrimary", "setupMaster"], "cluster");
-  block(http, ["request", "get", "createServer"], "http");
-  block(https, ["request", "get", "createServer"], "https");
+  block(
+    fs,
+    [
+      "watch",
+      "watchFile",
+      "unwatchFile",
+      "chmod",
+      "chown",
+      "fchmod",
+      "fchown",
+      "lchmod",
+      "lchown",
+      "utimes",
+      "futimes",
+      "lutimes",
+      "link",
+      "linkSync",
+      "readv",
+      "readvSync",
+      "writev",
+      "writevSync",
+      "opendir",
+      "opendirSync",
+      "statfs",
+      "statfsSync",
+      "openAsBlob",
+      "glob",
+    ],
+    "fs",
+  );
+  block(
+    fs.promises,
+    [
+      "watch",
+      "chmod",
+      "chown",
+      "lchmod",
+      "lchown",
+      "utimes",
+      "lutimes",
+      "link",
+      "readv",
+      "writev",
+      "opendir",
+      "statfs",
+      "glob",
+    ],
+    "fs.promises",
+  );
   block(http2, ["connect", "createServer"], "http2");
   block(dgram, ["createSocket"], "dgram");
   block(tls, ["connect", "createServer"], "tls");

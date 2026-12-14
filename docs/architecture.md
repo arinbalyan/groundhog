@@ -57,6 +57,10 @@ time-based faults need the app to block on timers, network or async I/O.
   visible immediately; `fsync` copies them to durable storage; a crash discards
   everything not durable and closes handles. Real files (app code, node_modules)
   are imported read-only on first access.
+- **HTTP/HTTPS**: Node's real HTTP parser and client run against a `Duplex`
+  adapter over the simulated sockets. The server's `listen`/`close`/`address`
+  are simulated; the automatic `Date` header is suppressed. TLS is not
+  modeled, so `https` takes the same plaintext path inside the virtual world.
 
 ## Faults
 

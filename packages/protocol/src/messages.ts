@@ -16,6 +16,7 @@ export type FsCall =
   | { name: "ftruncate"; fd: number; length: number }
   | { name: "readdir"; path: string }
   | { name: "mkdir"; path: string; recursive: boolean }
+  | { name: "rmdir"; path: string }
   | { name: "unlink"; path: string }
   | { name: "rename"; from: string; to: string }
   | { name: "readFile"; path: string }
