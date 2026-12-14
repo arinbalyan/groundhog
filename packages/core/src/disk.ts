@@ -167,6 +167,7 @@ export class VirtualDisk {
     if (isDir) throw new DiskError("EISDIR", `is a directory: ${key}`);
     if (writable && !exists) {
       this.ensureParent(key);
+      this.shadowed.delete(key);
       this.files.set(key, { data: Buffer.alloc(0), durable: Buffer.alloc(0), mtimeMs: now });
     }
     if (flags.includes("w")) {
@@ -359,6 +360,7 @@ export class VirtualDisk {
     if (!recursive && this.realStats(key)) throw new DiskError("EEXIST", `path exists: ${key}`);
     if (!recursive) {
       this.ensureParent(key);
+      this.shadowed.delete(key);
       this.dirs.add(key);
       return;
     }
@@ -367,6 +369,7 @@ export class VirtualDisk {
     for (const part of parts) {
       current += `/${part}`;
       if (this.files.has(current)) throw new DiskError("ENOTDIR", `not a directory: ${current}`);
+      this.shadowed.delete(current);
       this.dirs.add(current);
     }
   }
@@ -446,6 +449,7 @@ export class VirtualDisk {
       existing.data = Buffer.from(data);
       existing.mtimeMs = now;
     } else {
+      this.shadowed.delete(key);
       this.files.set(key, { data: Buffer.from(data), durable: Buffer.alloc(0), mtimeMs: now });
     }
   }
@@ -459,6 +463,7 @@ export class VirtualDisk {
       existing.data = Buffer.concat([existing.data, data]);
       existing.mtimeMs = now;
     } else {
+      this.shadowed.delete(key);
       this.files.set(key, { data: Buffer.from(data), durable: Buffer.alloc(0), mtimeMs: now });
     }
   }

@@ -6,6 +6,24 @@ function disk(files: Record<string, string> = {}): VirtualDisk {
 }
 
 describe("VirtualDisk", () => {
+  it("lists a file again after it is deleted and recreated", () => {
+    const d = disk({ "/sim/a.log": "old", "/sim/b.log": "b" });
+    d.unlink("/sim/a.log");
+    expect(d.readdir("/sim")).toEqual(["b.log"]);
+    const fd = d.open("/sim/a.log", "w", 0);
+    d.write(fd, Buffer.from("new"), null, 0);
+    expect(d.readdir("/sim")).toEqual(["a.log", "b.log"]);
+  });
+
+  it("lists a directory again after it is removed and recreated", () => {
+    const d = disk({ "/sim/d/x.log": "x" });
+    d.unlink("/sim/d/x.log");
+    d.rmdir("/sim/d");
+    expect(d.readdir("/sim")).toEqual([]);
+    d.mkdir("/sim/d", false);
+    expect(d.readdir("/sim")).toEqual(["d"]);
+  });
+
   it("writes are visible before they are durable", () => {
     const d = disk({ "/sim/data.log": "" });
     const fd = d.open("/sim/data.log", "a", 0);
