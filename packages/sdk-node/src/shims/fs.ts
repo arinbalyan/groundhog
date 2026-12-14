@@ -102,7 +102,10 @@ export function installFs(): void {
   const module = fs as unknown as Record<string, unknown>;
 
   module.readFileSync = ((path: PathLike, options?: unknown) => {
-    const data = readData({ name: "readFile", path: pathOf(path) }, true);
+    const data =
+      typeof path === "number"
+        ? readData({ name: "readFileFd", fd: path }, true)
+        : readData({ name: "readFile", path: pathOf(path) }, true);
     const encoding = encodingOf(options);
     return encoding ? data.toString(encoding) : data;
   }) as unknown as typeof fs.readFileSync;
@@ -111,32 +114,49 @@ export function installFs(): void {
     const cb = (typeof options === "function" ? options : callback) as Callback<Buffer | string>;
     const encoding = typeof options === "function" ? null : encodingOf(options);
     later(() => {
-      const data = readData({ name: "readFile", path: pathOf(path) }, false);
+      const data =
+        typeof path === "number"
+          ? readData({ name: "readFileFd", fd: path }, false)
+          : readData({ name: "readFile", path: pathOf(path) }, false);
       return encoding ? data.toString(encoding) : data;
     }, cb);
   }) as unknown as typeof fs.readFile;
 
   module.writeFileSync = ((path: PathLike, data: string | Buffer, options?: unknown) => {
-    rpc({ name: "writeFile", path: pathOf(path), data: dataB64(data, encodingOf(options) ?? undefined) }, true);
+    const payload = dataB64(data, encodingOf(options) ?? undefined);
+    if (typeof path === "number") {
+      rpc({ name: "write", fd: path, data: payload, position: null }, true);
+      return;
+    }
+    rpc({ name: "writeFile", path: pathOf(path), data: payload }, true);
   }) as unknown as typeof fs.writeFileSync;
 
   module.writeFile = ((path: PathLike, data: string | Buffer, options: unknown, callback?: Callback<void>) => {
     const cb = (typeof options === "function" ? options : callback) as Callback<void>;
     const encoding = typeof options === "function" ? null : encodingOf(options);
     later(() => {
-      rpc({ name: "writeFile", path: pathOf(path), data: dataB64(data, encoding ?? undefined) }, false);
+      const payload = dataB64(data, encoding ?? undefined);
+      if (typeof path === "number") rpc({ name: "write", fd: path, data: payload, position: null }, false);
+      else rpc({ name: "writeFile", path: pathOf(path), data: payload }, false);
     }, cb);
   }) as unknown as typeof fs.writeFile;
 
   module.appendFileSync = ((path: PathLike, data: string | Buffer, options?: unknown) => {
-    rpc({ name: "appendFile", path: pathOf(path), data: dataB64(data, encodingOf(options) ?? undefined) }, true);
+    const payload = dataB64(data, encodingOf(options) ?? undefined);
+    if (typeof path === "number") {
+      rpc({ name: "write", fd: path, data: payload, position: null }, true);
+      return;
+    }
+    rpc({ name: "appendFile", path: pathOf(path), data: payload }, true);
   }) as unknown as typeof fs.appendFileSync;
 
   module.appendFile = ((path: PathLike, data: string | Buffer, options: unknown, callback?: Callback<void>) => {
     const cb = (typeof options === "function" ? options : callback) as Callback<void>;
     const encoding = typeof options === "function" ? null : encodingOf(options);
     later(() => {
-      rpc({ name: "appendFile", path: pathOf(path), data: dataB64(data, encoding ?? undefined) }, false);
+      const payload = dataB64(data, encoding ?? undefined);
+      if (typeof path === "number") rpc({ name: "write", fd: path, data: payload, position: null }, false);
+      else rpc({ name: "appendFile", path: pathOf(path), data: payload }, false);
     }, cb);
   }) as unknown as typeof fs.appendFile;
 
@@ -238,6 +258,11 @@ export function installFs(): void {
   }) as unknown as typeof fs.stat;
   module.lstat = module.stat as unknown as typeof fs.lstat;
 
+  module.fstatSync = ((fd: number) => new Stats(rpc<FsStat>({ name: "fstat", fd }, true))) as unknown as typeof fs.fstatSync;
+  module.fstat = ((fd: number, callback: Callback<Stats>) => {
+    later(() => new Stats(rpc<FsStat>({ name: "fstat", fd }, false)), callback);
+  }) as unknown as typeof fs.fstat;
+
   module.readdirSync = ((path: PathLike) => rpc<string[]>({ name: "readdir", path: pathOf(path) }, true)) as unknown as typeof fs.readdirSync;
   module.readdir = ((path: PathLike, options: unknown, callback?: Callback<string[]>) => {
     const cb = (typeof options === "function" ? options : callback) as Callback<string[]>;
@@ -248,6 +273,28 @@ export function installFs(): void {
     const recursive = options === true || (typeof options === "object" && options !== null && "recursive" in options && Boolean((options as { recursive?: boolean }).recursive));
     return rpc({ name: "mkdir", path: pathOf(path), recursive: Boolean(recursive) }, true);
   }) as unknown as typeof fs.mkdirSync;
+
+  const tempDir = (prefix: PathLike): string => {
+    const base = pathOf(prefix);
+    for (let attempt = 0; attempt < 16; attempt++) {
+      const suffix = Math.random().toString(36).slice(2, 8).padEnd(6, "0");
+      const dir = `${base}${suffix}`;
+      try {
+        rpc({ name: "mkdir", path: dir, recursive: false }, true);
+        return dir;
+      } catch (error) {
+        if ((error as { code?: string }).code === "EEXIST") continue;
+        throw error;
+      }
+    }
+    throw new Error(`EEXIST: could not create a unique temporary directory for ${base}`);
+  };
+
+  module.mkdtempSync = ((prefix: PathLike) => tempDir(prefix)) as unknown as typeof fs.mkdtempSync;
+
+  module.mkdtemp = ((prefix: PathLike, callback: Callback<string>) => {
+    later(() => tempDir(prefix), callback);
+  }) as unknown as typeof fs.mkdtemp;
 
   module.mkdir = ((path: PathLike, options: unknown, callback?: Callback<string | undefined>) => {
     const cb = (typeof options === "function" ? options : callback) as Callback<string | undefined>;

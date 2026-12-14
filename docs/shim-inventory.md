@@ -13,8 +13,8 @@ source of nondeterminism if your app uses it).
 | `Date.now`, `new Date()` | shimmed | virtual clock, epoch `2020-01-01T00:00:00Z` |
 | `performance.now`, `process.hrtime`, `process.uptime` | shimmed | virtual clock |
 | `setTimeout` / `setInterval` / `setImmediate` + `clear*` | shimmed | host timers; immediates run as 0 ms timers |
-| `fs` sync, callback and `fs.promises` | shimmed | open/read/write/fsync/close/stat/lstat/readdir/mkdir/unlink/rename/readFile/writeFile/appendFile/exists/access |
-| `net` server/socket | shimmed | listen/connect/write/end/destroy/closeServer; TCP-like stream |
+| `fs` sync, callback and `fs.promises` | shimmed | open/read/write/fsync/close/stat/fstat/lstat/readdir/mkdir/mkdtemp/unlink/rename/readFile/writeFile/appendFile/exists/access; readFile/writeFile/appendFile also accept an fd |
+| `net` server/socket | shimmed | listen/connect/write/end/destroy/closeServer; TCP-like stream. Direct `new net.Socket({fd})` (Node stdio) stays a real socket |
 | `dns.lookup` and `dns.promises.lookup` | shimmed | host resolves node ids and IPs; other names fail |
 | `console.*` | shimmed | forwarded to the host log (trace) |
 | `process.exit` | shimmed | reports `done` to the host before exiting |

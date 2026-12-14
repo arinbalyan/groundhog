@@ -644,6 +644,13 @@ export class Host implements SimEnv {
         this.trace("disk.stat", node.id, { path: node.disk.displayPath(call.path) });
         return stat satisfies FsStat;
       }
+      case "fstat": {
+        const path = node.disk.pathForFd(call.fd);
+        if (!path) throw new DiskError("EBADF", `bad file descriptor ${call.fd}`);
+        const stat = node.disk.stat(path, now);
+        this.trace("disk.stat", node.id, { fd: call.fd, path: node.disk.displayPath(path) });
+        return stat satisfies FsStat;
+      }
       case "readdir": {
         const entries = node.disk.readdir(call.path);
         this.trace("disk.readdir", node.id, { path: node.disk.displayPath(call.path), entries: entries.length });
@@ -658,6 +665,15 @@ export class Host implements SimEnv {
       case "rename":
         node.disk.rename(call.from, call.to);
         return {};
+      case "readFileFd": {
+        const path = node.disk.pathForFd(call.fd);
+        if (!path) throw new DiskError("EBADF", `bad file descriptor ${call.fd}`);
+        const stat = node.disk.stat(path, now);
+        const position = node.disk.positionForFd(call.fd);
+        const data = node.disk.read(call.fd, Math.max(0, stat.size - position), null);
+        this.trace("disk.read", node.id, { fd: call.fd, bytes: data.length });
+        return data.toString("base64");
+      }
       case "readFile": {
         this.maybeDiskError(node, "read", undefined);
         const data = node.disk.readFile(call.path);
@@ -905,8 +921,8 @@ export class Host implements SimEnv {
     for (const node of this.nodes.values()) {
       if (node.proc) node.proc.kill("SIGKILL");
     }
+    // Keep the event loop alive: finalize writes the trace and resolves the run.
     this.finishTimer = setTimeout(() => this.finalize(), 25);
-    if (typeof this.finishTimer.unref === "function") this.finishTimer.unref();
   }
 
   private finalize(): void {

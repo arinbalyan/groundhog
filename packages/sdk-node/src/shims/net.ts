@@ -331,6 +331,8 @@ function route(event: SimEvent): void {
   }
 }
 
+const RealSocket = net.Socket;
+
 export function installNet(): void {
   const module = net as unknown as Record<string, unknown>;
   module.connect = connect as unknown as typeof net.connect;
@@ -339,7 +341,12 @@ export function installNet(): void {
     const callback = typeof options === "function" ? (options as (socket: SimSocket) => void) : listener;
     return new SimServer(callback);
   }) as unknown as typeof net.createServer;
-  module.Socket = SimSocket as unknown as typeof net.Socket;
+  // Node itself constructs net.Socket for real stdio (fd 1/2): those must stay
+  // real sockets. Simulated connections are created by connect()/accept().
+  module.Socket = function (this: unknown, options?: { fd?: number }) {
+    if (options && typeof options.fd === "number") return new RealSocket(options as never);
+    return new SimSocket();
+  } as unknown as typeof net.Socket;
   module.Server = SimServer as unknown as typeof net.Server;
 
   onEvent("net.accept", accept);

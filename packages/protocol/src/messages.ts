@@ -7,11 +7,13 @@ export type FsCall =
   | { name: "fsync"; fd: number }
   | { name: "close"; fd: number }
   | { name: "stat"; path: string }
+  | { name: "fstat"; fd: number }
   | { name: "readdir"; path: string }
   | { name: "mkdir"; path: string; recursive: boolean }
   | { name: "unlink"; path: string }
   | { name: "rename"; from: string; to: string }
   | { name: "readFile"; path: string }
+  | { name: "readFileFd"; fd: number }
   | { name: "writeFile"; path: string; data: string }
   | { name: "appendFile"; path: string; data: string }
   | { name: "exists"; path: string };

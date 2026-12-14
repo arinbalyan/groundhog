@@ -5,6 +5,8 @@ interface TimerEntry {
   callback: (...args: never[]) => void;
   args: unknown[];
   repeat: boolean;
+  /** Whether this handle keeps the process alive (Node's ref/unref). */
+  ref: boolean;
 }
 
 const timers = new Map<number, TimerEntry>();
@@ -14,13 +16,23 @@ function timeoutObject(id: number): NodeJS.Timeout {
   const object = {
     id,
     ref() {
+      const entry = timers.get(id);
+      if (entry && !entry.ref) {
+        entry.ref = true;
+        retain();
+      }
       return object;
     },
     unref() {
+      const entry = timers.get(id);
+      if (entry && entry.ref) {
+        entry.ref = false;
+        release();
+      }
       return object;
     },
     hasRef() {
-      return true;
+      return timers.get(id)?.ref ?? false;
     },
     refresh() {
       return object;
@@ -35,7 +47,7 @@ function timeoutObject(id: number): NodeJS.Timeout {
 function schedule(callback: (...args: never[]) => void, delayMs: number, repeat: boolean, args: unknown[]): NodeJS.Timeout {
   if (typeof callback !== "function") throw new TypeError("callback must be a function");
   const id = nextTimerId++;
-  timers.set(id, { callback, args, repeat });
+  timers.set(id, { callback, args, repeat, ref: true });
   retain();
   resultOf(send({ op: "timer.set", timerId: id, delayMs: Math.max(0, Number(delayMs) || 0), repeat }));
   return timeoutObject(id);
@@ -43,9 +55,11 @@ function schedule(callback: (...args: never[]) => void, delayMs: number, repeat:
 
 function clearTimer(handle: number | NodeJS.Timeout | undefined): void {
   const id = typeof handle === "number" ? handle : (handle as { id?: number } | undefined)?.id;
-  if (typeof id !== "number" || !timers.has(id)) return;
+  if (typeof id !== "number") return;
+  const entry = timers.get(id);
+  if (!entry) return;
   timers.delete(id);
-  release();
+  if (entry.ref) release();
   resultOf(send({ op: "timer.clear", timerId: id }));
 }
 
@@ -66,7 +80,7 @@ export function installTimers(): void {
     if (!entry) return;
     if (!entry.repeat) {
       timers.delete(event.timerId);
-      release();
+      if (entry.ref) release();
     }
     entry.callback(...(entry.args as never[]));
   });

@@ -28,8 +28,17 @@ export function dispatchEvent(event: SimEvent): void {
  */
 let pending = 0;
 
+let onPendingWork: (() => void) | undefined;
+
+/** Called when pending work goes from zero to one (e.g. to resume the event loop). */
+export function setPendingWorkListener(listener: () => void): void {
+  onPendingWork = listener;
+}
+
 export function retain(): void {
+  const wasIdle = pending === 0;
   pending++;
+  if (wasIdle) onPendingWork?.();
 }
 
 export function release(): void {

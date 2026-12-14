@@ -1,8 +1,8 @@
 import * as net from "node:net";
 import { PROTOCOL_VERSION } from "@groundhog/protocol";
-import { exitProcess, grantOf, resultOf, send } from "./channel";
+import { grantOf, resultOf, send } from "./channel";
 import { install } from "./install";
-import { dispatchEvent, hasPendingWork, runtime } from "./state";
+import { dispatchEvent, hasPendingWork, runtime, setPendingWorkListener } from "./state";
 
 /**
  * Preloaded with `node --require @groundhog/sdk-node/register`.
@@ -46,6 +46,9 @@ try {
   events.on("error", () => {
     // The host closes the pipe when the run ends.
   });
+  // Draining must not keep the process alive: grants carry the events, and
+  // natural exit has to remain possible once the app is done.
+  events.unref();
   events.resume();
 } catch {
   // Event pipe is optional for control flow.
@@ -56,26 +59,25 @@ install();
 // Consume the initial "start" grant: from here on the app's own code runs.
 grantOf(send({ op: "gate" }));
 
-function finish(): void {
-  const code = typeof process.exitCode === "number" ? process.exitCode : 0;
-  try {
-    resultOf(send({ op: "done", code }));
-  } catch {
-    // host may already be shutting down
-  }
-  exitProcess(code);
-}
+let scheduled = false;
 
+/**
+ * Pump one host event. The immediate is ref'd, so it keeps the process alive
+ * exactly while the app has simulated pending work; when there is none we stop
+ * scheduling and let Node decide when the app is really done (real handles may
+ * still exist, and process.exitCode must be observed).
+ */
 function loop(): void {
+  if (scheduled) return;
+  scheduled = true;
   realSetImmediate(() => {
-    if (!hasPendingWork()) {
-      finish();
-      return;
-    }
+    scheduled = false;
+    if (!hasPendingWork()) return;
     const event = grantOf(send({ op: "gate" }));
     dispatchEvent(event);
     loop();
   });
 }
 
+setPendingWorkListener(loop);
 loop();

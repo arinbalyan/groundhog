@@ -185,6 +185,12 @@ export class VirtualDisk {
     if (!this.handles.delete(fd)) throw new DiskError("EBADF", `bad file descriptor: ${fd}`);
   }
 
+  positionForFd(fd: number): number {
+    const handle = this.handles.get(fd);
+    if (!handle) throw new DiskError("EBADF", `bad file descriptor ${fd}`);
+    return handle.position;
+  }
+
   pathForFd(fd: number): string | undefined {
     return this.handles.get(fd)?.path;
   }
@@ -233,9 +239,8 @@ export class VirtualDisk {
     }
     if (this.files.has(key)) throw new DiskError("EEXIST", `file exists: ${key}`);
     if (!recursive && this.realStats(key)) throw new DiskError("EEXIST", `path exists: ${key}`);
-    const parent = nodePath.posix.dirname(key);
     if (!recursive) {
-      if (parent !== "/" && !this.dirs.has(parent)) throw new DiskError("ENOENT", `no such directory: ${parent}`);
+      this.ensureParent(key);
       this.dirs.add(key);
       return;
     }

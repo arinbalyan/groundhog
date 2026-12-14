@@ -37,6 +37,11 @@ Events are ordered by `(virtual time, insertion sequence)`. When no process is
 runnable the clock jumps to the next scheduled event. Timers, network
 deliveries, disk completions and injected faults are all heap events.
 
+Virtual time only advances when the world is idle, so a CPU-bound app that
+never waits can finish in 0 virtual ms. Time-based faults (crashes, drop
+probabilities) need the app to block on timers, network or async I/O to bite;
+fault injection at synchronous I/O boundaries is not implemented.
+
 ## Virtual world
 
 - **Clock**: `Date.now`, `performance.now`, `process.hrtime` and `process.uptime`
