@@ -6,6 +6,7 @@ import { installMath } from "./shims/math";
 import { installNet } from "./shims/net";
 import { installProcess } from "./shims/process";
 import { installTimers } from "./shims/timers";
+import { installUnsupported } from "./shims/unsupported";
 
 /** Replace every nondeterministic source with a channel to the simulation host. */
 export function install(): void {
@@ -17,4 +18,5 @@ export function install(): void {
   installFs();
   installProcess();
   installConsole();
+  installUnsupported();
 }

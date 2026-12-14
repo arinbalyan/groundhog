@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use Groundhog, please cite it as below."
+title: Groundhog
+abstract: >-
+  Groundhog is a deterministic simulation testing (DST) harness for unmodified
+  Node.js applications. It runs an app inside a virtual world with a virtual
+  clock, seeded randomness, a simulated TCP network and disk, and injected
+  faults such as crashes, restarts, partitions, drops, duplicates, delays and
+  disk errors. Every run is a pure function of the scenario, seed, pinned
+  faults and time budget. Groundhog records a JSONL trace, replays failures
+  bit-for-bit, and shrinks a failure to a minimal fault schedule and time
+  budget.
+authors:
+  - name: Groundhog contributors
+license:
+  - type: other
+    url: "https://github.com/arinbalyan/groundhog/blob/main/LICENSE"
+repository-code: "https://github.com/arinbalyan/groundhog"
+version: "0.1.0"
+date-released: "2026-12-14"

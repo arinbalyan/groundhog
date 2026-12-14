@@ -1,0 +1,33 @@
+# NOTICE
+
+Groundhog
+Deterministic simulation testing for Node.js applications
+
+Copyright (c) 2026 Groundhog contributors
+Project URL: https://github.com/arinbalyan/groundhog
+Version: 0.1.0
+
+This product includes software developed by the Groundhog contributors. It is
+distributed under the Groundhog Community License, Version 1.0 (see LICENSE).
+The license is source-available, not an OSI-approved open-source license.
+
+If you distribute Groundhog or a work based on it, keep this NOTICE file and
+the LICENSE file with the distribution, and preserve the attribution above.
+
+## How to cite
+
+When citing Groundhog in documentation, publications or product notices,
+include:
+
+- Project: Groundhog
+- URL: https://github.com/arinbalyan/groundhog
+- Version: 0.1.0 (or the version you used)
+- Authors: Groundhog contributors
+
+Example:
+
+> Groundhog contributors. *Groundhog* (Version 0.1.0). Deterministic
+> simulation testing for Node.js applications.
+> https://github.com/arinbalyan/groundhog
+
+Machine-readable citation metadata is available in CITATION.cff.

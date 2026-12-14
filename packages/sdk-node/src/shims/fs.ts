@@ -50,6 +50,7 @@ function later<T>(run: () => T, callback: Callback<T>): void {
 
 class Stats {
   readonly size: number;
+  readonly ino: number;
   readonly mtimeMs: number;
   readonly mtime: Date;
   readonly atime: Date;
@@ -61,12 +62,13 @@ class Stats {
   constructor(stat: FsStat) {
     this.stat = stat;
     this.size = stat.size;
+    this.ino = stat.ino;
     this.mtimeMs = stat.mtimeMs;
     this.mtime = new Date(stat.mtimeMs);
     this.atime = this.mtime;
     this.ctime = this.mtime;
     this.birthtime = this.mtime;
-    this.mode = stat.isDirectory ? 0o40755 : 0o100644;
+    this.mode = stat.isSymbolicLink ? 0o120777 : stat.isDirectory ? 0o40755 : 0o100644;
   }
 
   isFile(): boolean {
@@ -78,7 +80,7 @@ class Stats {
   }
 
   isSymbolicLink(): boolean {
-    return false;
+    return this.stat.isSymbolicLink;
   }
 
   isBlockDevice(): boolean {
@@ -98,8 +100,19 @@ class Stats {
   }
 }
 
+/** fds 0-9 belong to stdio and the host control channel, never to the virtual disk. */
+const RESERVED_FDS = 10;
+
 export function installFs(): void {
   const module = fs as unknown as Record<string, unknown>;
+  // Captured before the shims replace them: real fds must keep working even
+  // if a call for them is routed through a shim.
+  const realReadSync = fs.readSync.bind(fs);
+  const realWriteSync = fs.writeSync.bind(fs);
+  const realCloseSync = fs.closeSync.bind(fs);
+  const realFsyncSync = fs.fsyncSync.bind(fs);
+  const realFstatSync = fs.fstatSync.bind(fs);
+  const realFtruncateSync = fs.ftruncateSync.bind(fs);
 
   module.readFileSync = ((path: PathLike, options?: unknown) => {
     const data =
@@ -170,6 +183,10 @@ export function installFs(): void {
   }) as unknown as typeof fs.open;
 
   module.closeSync = ((fd: number) => {
+    if (fd < RESERVED_FDS) {
+      realCloseSync(fd);
+      return;
+    }
     rpc({ name: "close", fd }, true);
   }) as unknown as typeof fs.closeSync;
 
@@ -180,6 +197,10 @@ export function installFs(): void {
   }) as unknown as typeof fs.close;
 
   module.fsyncSync = ((fd: number) => {
+    if (fd < RESERVED_FDS) {
+      realFsyncSync(fd);
+      return;
+    }
     rpc({ name: "fsync", fd }, true);
   }) as unknown as typeof fs.fsyncSync;
 
@@ -190,6 +211,7 @@ export function installFs(): void {
   }) as unknown as typeof fs.fsync;
 
   module.readSync = ((fd: number, buffer: NodeJS.ArrayBufferView, offset = 0, length = buffer.byteLength - offset, position: number | null = null) => {
+    if (fd < RESERVED_FDS) return realReadSync(fd, buffer, offset, length, position) as number;
     const data = readData({ name: "read", fd, length, position }, true);
     const view = new Uint8Array(buffer.buffer, buffer.byteOffset + offset, length);
     data.copy(view);
@@ -214,6 +236,7 @@ export function installFs(): void {
   }) as unknown as typeof fs.read;
 
   module.writeSync = ((fd: number, data: string | Buffer, ...args: unknown[]) => {
+    if (fd < RESERVED_FDS) return (realWriteSync as (...inner: unknown[]) => number)(fd, data, ...args);
     if (typeof data === "string") {
       let position: number | null = null;
       let encoding: BufferEncoding = "utf8";
@@ -251,14 +274,56 @@ export function installFs(): void {
   }) as unknown as typeof fs.write;
 
   module.statSync = ((path: PathLike) => new Stats(rpc<FsStat>({ name: "stat", path: pathOf(path) }, true))) as unknown as typeof fs.statSync;
-  module.lstatSync = module.statSync as unknown as typeof fs.lstatSync;
+  module.lstatSync = ((path: PathLike) => new Stats(rpc<FsStat>({ name: "lstat", path: pathOf(path) }, true))) as unknown as typeof fs.lstatSync;
 
   module.stat = ((path: PathLike, callback: Callback<Stats>) => {
     later(() => new Stats(rpc<FsStat>({ name: "stat", path: pathOf(path) }, false)), callback);
   }) as unknown as typeof fs.stat;
-  module.lstat = module.stat as unknown as typeof fs.lstat;
+  module.lstat = ((path: PathLike, callback: Callback<Stats>) => {
+    later(() => new Stats(rpc<FsStat>({ name: "lstat", path: pathOf(path) }, false)), callback);
+  }) as unknown as typeof fs.lstat;
 
-  module.fstatSync = ((fd: number) => new Stats(rpc<FsStat>({ name: "fstat", fd }, true))) as unknown as typeof fs.fstatSync;
+  module.symlinkSync = ((target: PathLike, path: PathLike) =>
+    rpc({ name: "symlink", target: pathOf(target), path: pathOf(path) }, true)) as unknown as typeof fs.symlinkSync;
+  module.symlink = ((target: PathLike, path: PathLike, type: unknown, callback?: Callback<void>) => {
+    const cb = (typeof type === "function" ? type : callback) as Callback<void>;
+    later(() => rpc({ name: "symlink", target: pathOf(target), path: pathOf(path) }, false), cb);
+  }) as unknown as typeof fs.symlink;
+
+  module.readlinkSync = ((path: PathLike) => rpc<string>({ name: "readlink", path: pathOf(path) }, true)) as unknown as typeof fs.readlinkSync;
+  module.readlink = ((path: PathLike, callback: Callback<string>) => {
+    later(() => rpc<string>({ name: "readlink", path: pathOf(path) }, false), callback);
+  }) as unknown as typeof fs.readlink;
+
+  module.realpathSync = ((path: PathLike) => rpc<string>({ name: "realpath", path: pathOf(path) }, true)) as unknown as typeof fs.realpathSync;
+  (module.realpathSync as unknown as Record<string, unknown>).native = module.realpathSync;
+
+  module.realpath = ((path: PathLike, options: unknown, callback?: Callback<string>) => {
+    const cb = (typeof options === "function" ? options : callback) as Callback<string>;
+    later(() => rpc<string>({ name: "realpath", path: pathOf(path) }, false), cb);
+  }) as unknown as typeof fs.realpath;
+  (module.realpath as unknown as Record<string, unknown>).native = module.realpath;
+
+  module.truncateSync = ((path: PathLike, length = 0) =>
+    rpc({ name: "truncate", path: pathOf(path), length: Number(length) }, true)) as unknown as typeof fs.truncateSync;
+  module.truncate = ((path: PathLike, length: number, callback?: Callback<void>) => {
+    const cb = (typeof length === "function" ? length : callback) as Callback<void>;
+    const size = typeof length === "function" ? 0 : length;
+    later(() => rpc({ name: "truncate", path: pathOf(path), length: Number(size) }, false), cb);
+  }) as unknown as typeof fs.truncate;
+
+  module.ftruncateSync = ((fd: number, length = 0) =>
+    fd < RESERVED_FDS
+      ? realFtruncateSync(fd, length)
+      : rpc({ name: "ftruncate", fd, length: Number(length) }, true)) as unknown as typeof fs.ftruncateSync;
+  module.ftruncate = ((fd: number, length: number, callback?: Callback<void>) => {
+    const cb = (typeof length === "function" ? length : callback) as Callback<void>;
+    const size = typeof length === "function" ? 0 : length;
+    later(() => rpc({ name: "ftruncate", fd, length: Number(size) }, false), cb);
+  }) as unknown as typeof fs.ftruncate;
+
+  module.fstatSync = ((fd: number) =>
+    fd < RESERVED_FDS ? realFstatSync(fd) : new Stats(rpc<FsStat>({ name: "fstat", fd }, true))) as unknown as typeof fs.fstatSync;
   module.fstat = ((fd: number, callback: Callback<Stats>) => {
     later(() => new Stats(rpc<FsStat>({ name: "fstat", fd }, false)), callback);
   }) as unknown as typeof fs.fstat;
@@ -357,6 +422,11 @@ export function installFs(): void {
     promises.appendFile = wrap<void>(module.appendFile as never);
     promises.open = wrap<number>(module.open as never);
     promises.stat = wrap<Stats>(module.stat as never);
+    promises.lstat = wrap<Stats>(module.lstat as never);
+    promises.symlink = wrap<void>(module.symlink as never);
+    promises.readlink = wrap<string>(module.readlink as never);
+    promises.realpath = wrap<string>(module.realpath as never);
+    promises.truncate = wrap<void>(module.truncate as never);
     promises.readdir = wrap<string[]>(module.readdir as never);
     promises.mkdir = wrap<string | undefined>(module.mkdir as never);
     promises.unlink = wrap<void>(module.unlink as never);

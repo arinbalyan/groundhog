@@ -35,6 +35,11 @@ describe("parseScenario", () => {
     expect(() => parseScenario({ ...base, maxTimeMs: -1 })).toThrow(/maxTimeMs/);
   });
 
+  it("parses ioCostMs", () => {
+    expect(parseScenario({ ...base, faults: { ioCostMs: 2 } }).faults.ioCostMs).toBe(2);
+    expect(() => parseScenario({ ...base, faults: { ioCostMs: -1 } })).toThrow(/ioCostMs/);
+  });
+
   it("validates network latency ordering", () => {
     expect(() => parseScenario({ ...base, faults: { networkLatency: { minMs: 10, maxMs: 1 } } })).toThrow(/maxMs/);
   });
