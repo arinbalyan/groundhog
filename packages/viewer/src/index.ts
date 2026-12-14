@@ -1,4 +1,4 @@
-import type { TraceFile } from "@groundhog/protocol";
+import { failureSignature, type TraceFile } from "@groundhog/protocol";
 
 /** Short human-readable lines describing a trace, for terminals and CI logs. */
 export function summarizeTrace(trace: TraceFile): string[] {
@@ -7,7 +7,10 @@ export function summarizeTrace(trace: TraceFile): string[] {
   lines.push(`scenario  ${header.scenario.name}`);
   lines.push(`seed      ${header.seed}`);
   lines.push(`status    ${result.status}${result.failure ? ` (${result.failure.kind})` : ""}`);
-  if (result.failure) lines.push(`failure   ${result.failure.message}${result.failure.check ? ` [check ${result.failure.check}]` : ""}`);
+  if (result.failure) {
+    lines.push(`failure   ${result.failure.message}${result.failure.check ? ` [check ${result.failure.check}]` : ""}`);
+    lines.push(`signature ${failureSignature(result.failure)}`);
+  }
   lines.push(`sim time  ${result.simTimeMs} ms`);
   lines.push(`steps     ${result.steps}`);
   lines.push(`faults    ${header.faults.length}`);
