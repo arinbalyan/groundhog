@@ -273,7 +273,7 @@ The preload shim virtualizes:
 plaintext inside the virtual world because TLS is not modeled.
 
 Blocked with `GROUNDHOG_UNSUPPORTED` (never leaked to the real world):
-`child_process`, `worker_threads`, `cluster`, TLS,
+`worker_threads`, `cluster`, asynchronous `child_process`, TLS,
 `fs.watchFile`, `chmod`/`chown`, and `SharedArrayBuffer`/`Atomics`.
 Crypto hashing and signing are deterministic and left as real Node;
 `process.nextTick`, promises and microtasks run inside the granted turn as in

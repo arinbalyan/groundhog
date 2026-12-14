@@ -145,8 +145,8 @@ network; TLS itself is not modeled), `fetch`, `dgram` (UDP), `dns.lookup`/`resol
 `Math.random`/`crypto` randomness, virtual time (`Date`, `performance`,
 `process.hrtime`, `process.uptime`), `console`, and `process.exit`.
 
-Blocked with `GROUNDHOG_UNSUPPORTED`: `child_process`, `worker_threads`,
-`cluster`, TLS, `fs.watchFile`, `chmod`/`chown`, and
+Blocked with `GROUNDHOG_UNSUPPORTED`: `worker_threads`, `cluster`, the
+asynchronous `child_process` APIs (synchronous Node commands are simulated), TLS, `fs.watchFile`, `chmod`/`chown`, and
 shared-memory concurrency. They are blocked rather than leaked to the real
 world. See [docs/shim-inventory.md](docs/shim-inventory.md) for the exact list,
 the rules, and why some APIs are architecturally hard.
