@@ -171,3 +171,68 @@ describe("SimNetwork", () => {
     expect(() => net.write(connId, "client", "x")).toThrow(/closed/);
   });
 });
+
+describe("SimNetwork UDP", () => {
+  it("delivers datagrams between bound endpoints", () => {
+    const { env, net } = setup();
+    net.udpBind("server", 10, 5000);
+    net.udpBind("client", 20, 5001);
+    expect(net.udpSend("client", 20, "server", 5000, "aGk=")).toBe(2);
+    env.runAll();
+    expect(env.deliveries).toEqual([
+      {
+        node: "server",
+        event: { type: "udp.message", handle: 10, remoteNode: "client", remotePort: 5001, data: "aGk=" },
+      },
+    ]);
+  });
+
+  it("drops a datagram instead of retransmitting it", () => {
+    const { env, net } = setup();
+    env.faults = { drop: true, duplicate: false, extraDelayMs: 0 };
+    net.udpBind("server", 10, 5000);
+    net.udpBind("client", 20, 5001);
+    net.udpSend("client", 20, "server", 5000, "aGk=");
+    env.runAll();
+    expect(env.deliveries).toEqual([]);
+    expect(env.traces).toContain("udp.drop");
+  });
+
+  it("duplicates a datagram when the fault says so", () => {
+    const { env, net } = setup();
+    env.faults = { drop: false, duplicate: true, extraDelayMs: 0 };
+    net.udpBind("server", 10, 5000);
+    net.udpBind("client", 20, 5001);
+    net.udpSend("client", 20, "server", 5000, "aGk=");
+    env.runAll();
+    expect(env.deliveries.filter((d) => d.event.type === "udp.message")).toHaveLength(2);
+  });
+
+  it("drops datagrams across a partition", () => {
+    const { env, net } = setup();
+    env.partitioned.add(["client", "server"].sort().join("|"));
+    net.udpBind("server", 10, 5000);
+    net.udpBind("client", 20, 5001);
+    net.udpSend("client", 20, "server", 5000, "aGk=");
+    env.runAll();
+    expect(env.deliveries).toEqual([]);
+    expect(env.traces).toContain("udp.blocked");
+  });
+
+  it("rejects a second bind on the same port", () => {
+    const { net } = setup();
+    net.udpBind("server", 10, 5000);
+    expect(() => net.udpBind("server", 11, 5000)).toThrow(NetworkError);
+  });
+
+  it("removes endpoints when a node crashes", () => {
+    const { env, net } = setup();
+    net.udpBind("server", 10, 5000);
+    net.udpBind("client", 20, 5001);
+    net.onNodeCrash("server");
+    net.udpSend("client", 20, "server", 5000, "aGk=");
+    env.runAll();
+    expect(env.deliveries).toEqual([]);
+    expect(env.traces).toContain("udp.unreachable");
+  });
+});

@@ -14,7 +14,8 @@ export type OutboundEvent =
   | { type: "net.connected"; connId: number; side: "client" }
   | { type: "net.data"; connId: number; side: "client" | "server"; data: string; streamSeq: number }
   | { type: "net.end"; connId: number; side: "client" | "server"; streamSeq: number }
-  | { type: "net.error"; connId: number; side: "client" | "server"; code: string; message: string };
+  | { type: "net.error"; connId: number; side: "client" | "server"; code: string; message: string }
+  | { type: "udp.message"; handle: number; remoteNode: string; remotePort: number; data: string };
 
 export interface NetFaultDecision {
   drop: boolean;

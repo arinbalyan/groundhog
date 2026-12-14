@@ -47,8 +47,8 @@ from fd 3. Each request has a unique numeric `id`; responses echo it.
 
 Requests (`SdkRequest`): `hello`, `gate`, `random`, `randomBytes`,
 `timer.set`, `timer.clear`, `net.listen`, `net.connect`, `net.write`,
-`net.end`, `net.destroy`, `net.closeServer`, `dns.lookup`, `fs`, `log`,
-`check`, `buggify`, `done`.
+`net.end`, `net.destroy`, `net.closeServer`, `dns.lookup`, `udp.bind`,
+`udp.send`, `udp.close`, `fs`, `log`, `check`, `buggify`, `done`.
 
 Responses (`HostResponse`):
 
@@ -82,6 +82,7 @@ type SimEvent =
   | { type: "net.data"; connId: number; side: NetSide; data: string /* base64 */; streamSeq: number }
   | { type: "net.end"; connId: number; side: NetSide; streamSeq: number }
   | { type: "net.error"; connId: number; side: NetSide; code: string; message: string }
+  | { type: "udp.message"; handle: number; remoteNode: string; remotePort: number; data: string /* base64 */ }
   | { type: "shutdown"; reason: string };
 ```
 
@@ -93,6 +94,11 @@ requests carry the same `side`.
 
 Data and end events share one per-direction `streamSeq` space; the SDK buffers
 and reorders them, and drops duplicates.
+
+`udp.bind` returns the bound `port` (0 asks the host for an ephemeral one),
+`udp.send` returns the payload `bytes`, and `udp.close` frees the binding.
+Datagrams are connectionless: a dropped datagram is lost, never retransmitted,
+and a datagram sent to a port with no bound socket is traced as unreachable.
 
 ## Trace files (JSONL)
 
