@@ -72,4 +72,48 @@ describe("VirtualDisk", () => {
     d.fsync(fd);
     expect(d.durableSnapshot()["a"]).toBe("new");
   });
+
+  it("resolves symlinks and reports them via lstat", () => {
+    const d = disk({ "/sim/target": "hello" });
+    d.symlink("target", "/sim/link");
+    expect(d.lstat("/sim/link", 0)).toMatchObject({ isSymbolicLink: true, size: 6 });
+    expect(d.stat("/sim/link", 0)).toMatchObject({ isFile: true, size: 5, isSymbolicLink: false });
+    expect(d.readFile("/sim/link").toString()).toBe("hello");
+    expect(d.readlink("/sim/link")).toBe("target");
+    expect(d.realpath("/sim/link")).toBe("/sim/target");
+    expect(d.lstat("/sim/target", 0).isSymbolicLink).toBe(false);
+  });
+
+  it("rejects readlink on a non-link", () => {
+    const d = disk({ "/sim/a": "x" });
+    expect(() => d.readlink("/sim/a")).toThrow(/not a symbolic link/);
+  });
+
+  it("detects symlink loops", () => {
+    const d = disk();
+    d.symlink("/sim/b", "/sim/a");
+    d.symlink("/sim/a", "/sim/b");
+    expect(() => d.stat("/sim/a", 0)).toThrow(/too many symbolic links/);
+  });
+
+  it("truncates and grows files", () => {
+    const d = disk({ "/sim/a": "hello" });
+    d.truncate("/sim/a", 2, 0);
+    expect(d.readFile("/sim/a").toString()).toBe("he");
+    d.truncate("/sim/a", 4, 0);
+    expect(d.readFile("/sim/a")).toEqual(Buffer.from([0x68, 0x65, 0, 0]));
+  });
+
+  it("ftruncates through an open descriptor", () => {
+    const d = disk({ "/sim/a": "hello" });
+    const fd = d.open("/sim/a", "r+", 0);
+    d.ftruncate(fd, 1, 0);
+    expect(d.readFile("/sim/a").toString()).toBe("h");
+  });
+
+  it("refuses to writeFile over a directory", () => {
+    const d = disk();
+    d.mkdir("/sim/dir", false);
+    expect(() => d.writeFile("/sim/dir", Buffer.from("x"), 0)).toThrow(/is a directory/);
+  });
 });

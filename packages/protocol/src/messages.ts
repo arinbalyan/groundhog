@@ -7,7 +7,13 @@ export type FsCall =
   | { name: "fsync"; fd: number }
   | { name: "close"; fd: number }
   | { name: "stat"; path: string }
+  | { name: "lstat"; path: string }
   | { name: "fstat"; fd: number }
+  | { name: "symlink"; target: string; path: string }
+  | { name: "readlink"; path: string }
+  | { name: "realpath"; path: string }
+  | { name: "truncate"; path: string; length: number }
+  | { name: "ftruncate"; fd: number; length: number }
   | { name: "readdir"; path: string }
   | { name: "mkdir"; path: string; recursive: boolean }
   | { name: "unlink"; path: string }
@@ -23,6 +29,9 @@ export interface FsStat {
   mtimeMs: number;
   isFile: boolean;
   isDirectory: boolean;
+  isSymbolicLink: boolean;
+  /** Stable, path-derived inode number (real values never enter the trace). */
+  ino: number;
 }
 
 export type SdkRequest =

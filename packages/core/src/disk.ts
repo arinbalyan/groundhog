@@ -1,6 +1,7 @@
 import * as realFs from "node:fs";
 import * as nodePath from "node:path";
 import type { FsStat } from "@groundhog/protocol";
+import { fnv1a } from "./prng";
 
 export class DiskError extends Error {
   constructor(
@@ -37,10 +38,12 @@ interface Handle {
 export class VirtualDisk {
   private readonly files = new Map<string, VFile>();
   private readonly dirs = new Set<string>(["/"]);
+  private readonly symlinks = new Map<string, string>();
   private readonly handles = new Map<number, Handle>();
   /** Paths the app deleted or replaced: never fall back to the real disk again. */
   private readonly shadowed = new Set<string>();
-  private nextFd = 3;
+  // fds 0-9 are reserved for stdio and the host control channel.
+  private nextFd = 10;
 
   constructor(
     initial: Record<string, string>,
@@ -73,6 +76,34 @@ export class VirtualDisk {
     return rel === "" ? "." : rel.startsWith("..") ? normalized : rel;
   }
 
+  private inoFor(key: string): number {
+    return fnv1a(key) >>> 0;
+  }
+
+  /** Follow symlinks, including intermediate components, with a loop guard. */
+  private follow(key: string, depth = 0): string {
+    if (depth > 40) throw new DiskError("ELOOP", `too many symbolic links: ${key}`);
+    const parts = key.split("/").filter(Boolean);
+    let current = "";
+    for (let i = 0; i < parts.length; i++) {
+      current += `/${parts[i]}`;
+      const target = this.symlinks.get(current);
+      if (target === undefined) continue;
+      const rest = parts.slice(i + 1).join("/");
+      const base = target.startsWith("/") ? target : nodePath.posix.resolve(nodePath.posix.dirname(current), target);
+      const next = rest ? nodePath.posix.join(base, rest) : base;
+      return this.follow(nodePath.posix.normalize(next), depth + 1);
+    }
+    return key;
+  }
+
+  /** Resolve the parent but keep the final component as-is (lstat/unlink/rename). */
+  private resolveFinal(path: string): string {
+    const normalized = this.normalize(path);
+    const parent = this.follow(nodePath.posix.dirname(normalized));
+    return nodePath.posix.join(parent, nodePath.posix.basename(normalized));
+  }
+
   private ensureParent(path: string): void {
     const parent = nodePath.posix.dirname(path);
     if (parent === "/" || this.dirs.has(parent)) return;
@@ -84,7 +115,7 @@ export class VirtualDisk {
   }
 
   private realStats(key: string): realFs.Stats | undefined {
-    if (this.shadowed.has(key)) return undefined;
+    if (this.shadowed.has(key) || this.symlinks.has(key)) return undefined;
     try {
       return realFs.statSync(key);
     } catch {
@@ -125,7 +156,7 @@ export class VirtualDisk {
   }
 
   open(path: string, flags: string, now: number): number {
-    const key = this.normalize(path);
+    const key = this.follow(this.normalize(path));
     const isDir = this.dirs.has(key);
     const exists = Boolean(this.files.get(key) ?? (isDir ? undefined : this.materialize(key))) || isDir;
     const readable = flags.includes("r") || flags.includes("+");
@@ -196,19 +227,102 @@ export class VirtualDisk {
   }
 
   stat(path: string, now: number): FsStat {
-    const key = this.normalize(path);
+    const key = this.follow(this.normalize(path));
     const file = this.files.get(key) ?? this.materialize(key);
-    if (file) return { size: file.data.length, mtimeMs: file.mtimeMs, isFile: true, isDirectory: false };
-    if (this.dirs.has(key)) return { size: 0, mtimeMs: now, isFile: false, isDirectory: true };
+    if (file) {
+      return {
+        size: file.data.length,
+        mtimeMs: file.mtimeMs,
+        isFile: true,
+        isDirectory: false,
+        isSymbolicLink: false,
+        ino: this.inoFor(key),
+      };
+    }
+    if (this.dirs.has(key)) {
+      return { size: 0, mtimeMs: now, isFile: false, isDirectory: true, isSymbolicLink: false, ino: this.inoFor(key) };
+    }
     const stats = this.realStats(key);
     if (stats) {
-      return { size: stats.size, mtimeMs: stats.mtimeMs, isFile: stats.isFile(), isDirectory: stats.isDirectory() };
+      return {
+        size: stats.size,
+        mtimeMs: stats.mtimeMs,
+        isFile: stats.isFile(),
+        isDirectory: stats.isDirectory(),
+        isSymbolicLink: false,
+        ino: this.inoFor(key),
+      };
     }
     throw new DiskError("ENOENT", `no such file or directory: ${key}`);
   }
 
+  lstat(path: string, now: number): FsStat {
+    const key = this.resolveFinal(path);
+    const target = this.symlinks.get(key);
+    if (target !== undefined) {
+      return {
+        size: target.length,
+        mtimeMs: now,
+        isFile: false,
+        isDirectory: false,
+        isSymbolicLink: true,
+        ino: this.inoFor(key),
+      };
+    }
+    return this.stat(key, now);
+  }
+
+  symlink(target: string, path: string): void {
+    const key = this.resolveFinal(path);
+    this.ensureParent(key);
+    if (this.files.has(key) || this.dirs.has(key) || this.symlinks.has(key)) {
+      throw new DiskError("EEXIST", `path exists: ${key}`);
+    }
+    this.symlinks.set(key, target);
+  }
+
+  realpath(path: string): string {
+    const key = this.follow(this.normalize(path));
+    if (this.files.has(key) || this.dirs.has(key) || this.realStats(key)) return key;
+    throw new DiskError("ENOENT", `no such file or directory: ${key}`);
+  }
+
+  readlink(path: string): string {
+    const key = this.resolveFinal(path);
+    const target = this.symlinks.get(key);
+    if (target === undefined) throw new DiskError("EINVAL", `not a symbolic link: ${key}`);
+    return target;
+  }
+
+  truncate(path: string, length: number, now: number): void {
+    const key = this.follow(this.normalize(path));
+    const file = this.files.get(key) ?? this.materialize(key);
+    if (!file) throw new DiskError("ENOENT", `no such file: ${key}`);
+    this.resize(file, length, now);
+  }
+
+  ftruncate(fd: number, length: number, now: number): void {
+    const handle = this.mustHandle(fd);
+    if (!handle.writable) throw new DiskError("EBADF", `fd ${fd} is not writable`);
+    const file = this.mustFile(handle.path);
+    this.resize(file, length, now);
+    if (handle.position > length) handle.position = length;
+  }
+
+  private resize(file: VFile, length: number, now: number): void {
+    const size = Math.max(0, Math.floor(length));
+    if (size <= file.data.length) {
+      file.data = file.data.subarray(0, size);
+    } else {
+      const grown = Buffer.alloc(size);
+      file.data.copy(grown);
+      file.data = grown;
+    }
+    file.mtimeMs = now;
+  }
+
   readdir(path: string): string[] {
-    const key = this.normalize(path);
+    const key = this.follow(this.normalize(path));
     const realDir = this.realStats(key)?.isDirectory() ?? false;
     if (!this.dirs.has(key) && !realDir) throw new DiskError("ENOENT", `no such directory: ${key}`);
     const prefix = key === "/" ? "/" : `${key}/`;
@@ -232,7 +346,11 @@ export class VirtualDisk {
   }
 
   mkdir(path: string, recursive: boolean): void {
-    const key = this.normalize(path);
+    const key = this.resolveFinal(path);
+    if (this.symlinks.has(key)) {
+      if (recursive) return;
+      throw new DiskError("EEXIST", `path exists: ${key}`);
+    }
     if (this.dirs.has(key)) {
       if (recursive) return;
       throw new DiskError("EEXIST", `directory exists: ${key}`);
@@ -254,7 +372,8 @@ export class VirtualDisk {
   }
 
   unlink(path: string): void {
-    const key = this.normalize(path);
+    const key = this.resolveFinal(path);
+    if (this.symlinks.delete(key)) return;
     if (this.dirs.has(key)) throw new DiskError("EISDIR", `is a directory: ${key}`);
     if (this.files.delete(key)) {
       this.shadowed.add(key);
@@ -269,11 +388,19 @@ export class VirtualDisk {
   }
 
   rename(from: string, to: string): void {
-    const src = this.normalize(from);
-    const dst = this.normalize(to);
+    const src = this.resolveFinal(from);
+    const dst = this.resolveFinal(to);
+    this.ensureParent(dst);
+    if (this.dirs.has(dst)) throw new DiskError("EISDIR", `is a directory: ${dst}`);
+    const link = this.symlinks.get(src);
+    if (link !== undefined) {
+      this.symlinks.delete(src);
+      this.symlinks.set(dst, link);
+      return;
+    }
     const file = this.files.get(src) ?? this.materialize(src);
     if (!file) throw new DiskError("ENOENT", `no such file: ${src}`);
-    this.ensureParent(dst);
+    this.symlinks.delete(dst);
     this.files.delete(src);
     this.shadowed.add(src);
     this.files.set(dst, file);
@@ -281,14 +408,15 @@ export class VirtualDisk {
   }
 
   readFile(path: string): Buffer {
-    const key = this.normalize(path);
+    const key = this.follow(this.normalize(path));
     const file = this.files.get(key) ?? this.materialize(key);
     if (!file) throw new DiskError("ENOENT", `no such file: ${key}`);
     return Buffer.from(file.data);
   }
 
   writeFile(path: string, data: Buffer, now: number): void {
-    const key = this.normalize(path);
+    const key = this.follow(this.normalize(path));
+    if (this.dirs.has(key)) throw new DiskError("EISDIR", `is a directory: ${key}`);
     this.ensureParent(key);
     const existing = this.files.get(key);
     if (existing) {
@@ -300,7 +428,8 @@ export class VirtualDisk {
   }
 
   appendFile(path: string, data: Buffer, now: number): void {
-    const key = this.normalize(path);
+    const key = this.follow(this.normalize(path));
+    if (this.dirs.has(key)) throw new DiskError("EISDIR", `is a directory: ${key}`);
     this.ensureParent(key);
     const existing = this.files.get(key) ?? this.materialize(key);
     if (existing) {
@@ -312,7 +441,7 @@ export class VirtualDisk {
   }
 
   exists(path: string): boolean {
-    const key = this.normalize(path);
+    const key = this.follow(this.normalize(path));
     if (this.files.has(key) || this.dirs.has(key)) return true;
     return Boolean(this.realStats(key));
   }

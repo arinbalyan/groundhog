@@ -30,7 +30,8 @@ channel) and `TRACE_VERSION` (trace files) from `packages/protocol`.
     "networkLatency": { "minMs": 1, "maxMs": 10 },
     "partition": 0.02, "partitionEveryMs": 2000,
     "diskError": 0.0,
-    "diskLatency": { "readMs": 1, "writeMs": 2, "fsyncMs": 5 }
+    "diskLatency": { "readMs": 1, "writeMs": 2, "fsyncMs": 5 },
+    "ioCostMs": 0             // virtual ms charged per synchronous I/O request
   },
   "files": { "data.log": "" }   // initial virtual files for every node
 }

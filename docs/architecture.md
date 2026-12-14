@@ -38,9 +38,11 @@ runnable the clock jumps to the next scheduled event. Timers, network
 deliveries, disk completions and injected faults are all heap events.
 
 Virtual time only advances when the world is idle, so a CPU-bound app that
-never waits can finish in 0 virtual ms. Time-based faults (crashes, drop
-probabilities) need the app to block on timers, network or async I/O to bite;
-fault injection at synchronous I/O boundaries is not implemented.
+never waits can finish in 0 virtual ms. Setting `faults.ioCostMs` charges
+virtual time per synchronous `fs`/`net`/`dns` request; crash and partition
+ticks are then evaluated at those I/O boundaries as well, so synchronous
+workloads can be faulted deterministically. With the default `ioCostMs: 0`,
+time-based faults need the app to block on timers, network or async I/O.
 
 ## Virtual world
 

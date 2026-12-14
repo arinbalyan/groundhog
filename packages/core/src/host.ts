@@ -113,7 +113,12 @@ export class Host implements SimEnv {
   private readonly ipToNode = new Map<string, string>();
   private readonly nodeToIp = new Map<string, string>();
   private readonly pinnedByMessage = new Map<number, Fault[]>();
+  private pinnedTimeFaults: Fault[] = [];
+  private pinnedTimeIndex = 0;
+  private nextCrashAt = 0;
+  private nextPartitionAt = 0;
   private readonly pinnedByDisk = new Map<string, Fault[]>();
+  private readonly ioCostMs: number;
   private readonly startReal = Date.now();
   private readonly options: RunOptions;
   private runningNode: NodeRuntime | null = null;
@@ -136,6 +141,7 @@ export class Host implements SimEnv {
     this.maxTimeMs = options.maxTimeMs ?? options.scenario.maxTimeMs;
     this.cwd = options.scenario.cwd ?? process.cwd();
     this.pinned = options.faults ? options.faults.map((f) => ({ ...f })) : null;
+    this.ioCostMs = this.scenario.faults.ioCostMs;
     this.rootRng = new Prng(this.seed);
     this.schedRng = this.rootRng.fork("sched");
     this.faultRng = this.rootRng.fork("faults");
@@ -159,7 +165,22 @@ export class Host implements SimEnv {
       nodes: [...this.nodes.keys()],
       maxTimeMs: this.maxTimeMs,
     });
-    if (this.pinned) {
+    if (this.ioCostMs > 0) {
+      // Time only moves at I/O boundaries, so drive time-based faults from
+      // there instead of from heap events that would fire after the app ends.
+      if (this.pinned) {
+        this.pinnedTimeFaults = this.pinned
+          .filter((fault) => fault.kind === "crash" || fault.kind === "partition")
+          .map((fault, index) => ({ fault, index }))
+          .sort((a, b) => a.fault.time - b.fault.time || a.index - b.index)
+          .map((entry) => entry.fault);
+      } else {
+        this.nextCrashAt = this.scenario.faults.crashEveryMs;
+        this.nextPartitionAt = this.scenario.faults.partitionEveryMs;
+        this.scheduleCrashTick();
+        this.schedulePartitionTick();
+      }
+    } else if (this.pinned) {
       for (const fault of this.pinned) {
         if (fault.kind === "crash" || fault.kind === "partition") {
           this.schedule(Math.max(0, fault.time), () => {
@@ -355,12 +376,26 @@ export class Host implements SimEnv {
       // Pipes report EPIPE/ECONNRESET when the run ends and either side closes.
       if (stream) stream.on("error", () => undefined);
     }
+    // Data from a previous generation can still be buffered in its pipe; it
+    // must never be answered on the restarted process's control channel.
     const ctlOut = stdioOf(proc, 4) as Readable | null;
-    if (ctlOut) ctlOut.on("data", (chunk: Buffer) => this.onCtlData(node, chunk));
+    if (ctlOut) {
+      ctlOut.on("data", (chunk: Buffer) => {
+        if (node.generation === generation) this.onCtlData(node, chunk);
+      });
+    }
     const stdout = stdioOf(proc, 1) as Readable | null;
-    if (stdout) stdout.on("data", (chunk: Buffer) => this.onOutput(node, chunk, false));
+    if (stdout) {
+      stdout.on("data", (chunk: Buffer) => {
+        if (node.generation === generation) this.onOutput(node, chunk, false);
+      });
+    }
     const stderr = stdioOf(proc, 2) as Readable | null;
-    if (stderr) stderr.on("data", (chunk: Buffer) => this.onOutput(node, chunk, true));
+    if (stderr) {
+      stderr.on("data", (chunk: Buffer) => {
+        if (node.generation === generation) this.onOutput(node, chunk, true);
+      });
+    }
     proc.on("close", (code, signal) => this.onExit(node, generation, code, signal));
     proc.on("error", (error) => {
       this.recordFailure({ kind: "internal", message: `spawn failed for ${node.id}: ${error.message}`, node: node.id });
@@ -403,6 +438,7 @@ export class Host implements SimEnv {
   }
 
   private onRequest(node: NodeRuntime, request: SdkRequest): void {
+    const generation = node.generation;
     if (request.op === "hello") {
       node.helloReceived = true;
       this.respondResult(node, request.id, {
@@ -428,6 +464,14 @@ export class Host implements SimEnv {
     if (this.runningNode !== node) {
       this.respondError(node, request.id, "EPROTO", `request ${request.op} from a node that is not running`);
       return;
+    }
+    // Charge virtual time for I/O so time-based faults can reach apps that
+    // never wait (a synchronous fs loop would otherwise finish in 0 ms).
+    if (request.op === "fs" || request.op === "dns.lookup" || request.op.startsWith("net.")) {
+      this.chargeIoCost();
+      // A crash can synchronously pump a restart into place, so compare the
+      // generation too: this request belongs to the process that is gone.
+      if (node.crashPending || this.finishing || node.generation !== generation) return;
     }
     switch (request.op) {
       case "random": {
@@ -644,6 +688,29 @@ export class Host implements SimEnv {
         this.trace("disk.stat", node.id, { path: node.disk.displayPath(call.path) });
         return stat satisfies FsStat;
       }
+      case "lstat": {
+        const stat = node.disk.lstat(call.path, now);
+        this.trace("disk.lstat", node.id, { path: node.disk.displayPath(call.path) });
+        return stat satisfies FsStat;
+      }
+      case "symlink":
+        node.disk.symlink(call.target, call.path);
+        this.trace("disk.symlink", node.id, { target: call.target, path: node.disk.displayPath(call.path) });
+        return {};
+      case "readlink":
+        return node.disk.readlink(call.path);
+      case "realpath":
+        return node.disk.realpath(call.path);
+      case "truncate":
+        this.maybeDiskError(node, "truncate", undefined);
+        node.disk.truncate(call.path, call.length, now);
+        this.trace("disk.truncate", node.id, { path: node.disk.displayPath(call.path), length: call.length });
+        return {};
+      case "ftruncate":
+        this.maybeDiskError(node, "truncate", call.fd);
+        node.disk.ftruncate(call.fd, call.length, now);
+        this.trace("disk.truncate", node.id, { fd: call.fd, length: call.length });
+        return {};
       case "fstat": {
         const path = node.disk.pathForFd(call.fd);
         if (!path) throw new DiskError("EBADF", `bad file descriptor ${call.fd}`);
@@ -743,33 +810,62 @@ export class Host implements SimEnv {
   private scheduleCrashTick(): void {
     this.schedule(this.scenario.faults.crashEveryMs, () => {
       if (this.finishing) return;
-      const live = [...this.nodes.values()].filter((node) => this.isLive(node));
-      if (live.length > 0 && this.faultRng.bool(this.scenario.faults.crash)) {
-        const node = this.faultRng.pick(live);
-        const fault: Fault = { time: this.now(), kind: "crash", node: node.id };
-        this.recordFault(fault);
-        this.crashNode(node, "injected crash");
-      }
+      this.maybeCrash();
       this.scheduleCrashTick();
     });
+  }
+
+  private maybeCrash(): void {
+    const live = [...this.nodes.values()].filter((node) => this.isLive(node));
+    if (live.length > 0 && this.faultRng.bool(this.scenario.faults.crash)) {
+      const node = this.faultRng.pick(live);
+      const fault: Fault = { time: this.now(), kind: "crash", node: node.id };
+      this.recordFault(fault);
+      this.crashNode(node, "injected crash");
+    }
+  }
+
+  /** Advance virtual time for I/O and apply any time-based faults it passed. */
+  private chargeIoCost(): void {
+    if (this.ioCostMs <= 0) return;
+    this.clock.advanceBy(this.ioCostMs);
+    if (this.finishing) return;
+    if (this.pinned) {
+      while (this.pinnedTimeIndex < this.pinnedTimeFaults.length && this.pinnedTimeFaults[this.pinnedTimeIndex].time <= this.now()) {
+        this.applyScheduledFault(this.pinnedTimeFaults[this.pinnedTimeIndex++]);
+      }
+      return;
+    }
+    while (this.now() >= this.nextCrashAt) {
+      this.nextCrashAt += this.scenario.faults.crashEveryMs;
+      this.maybeCrash();
+    }
+    while (this.now() >= this.nextPartitionAt) {
+      this.nextPartitionAt += this.scenario.faults.partitionEveryMs;
+      this.maybePartition();
+    }
   }
 
   private schedulePartitionTick(): void {
     this.schedule(this.scenario.faults.partitionEveryMs, () => {
       if (this.finishing) return;
-      const ids = [...this.nodes.values()].filter((n) => this.isLive(n)).map((n) => n.id);
-      if (ids.length >= 2 && this.faultRng.bool(this.scenario.faults.partition)) {
-        const a = this.faultRng.pick(ids);
-        const b = this.faultRng.pick(ids.filter((id) => id !== a));
-        const key = partitionKey(a, b);
-        const partitioned = !this.partitions.has(key);
-        if (partitioned) this.partitions.add(key);
-        else this.partitions.delete(key);
-        this.recordFault({ time: this.now(), kind: "partition", a, b, partitioned });
-        this.trace("partition", a, { a, b, partitioned });
-      }
+      this.maybePartition();
       this.schedulePartitionTick();
     });
+  }
+
+  private maybePartition(): void {
+    const ids = [...this.nodes.values()].filter((n) => this.isLive(n)).map((n) => n.id);
+    if (ids.length >= 2 && this.faultRng.bool(this.scenario.faults.partition)) {
+      const a = this.faultRng.pick(ids);
+      const b = this.faultRng.pick(ids.filter((id) => id !== a));
+      const key = partitionKey(a, b);
+      const partitioned = !this.partitions.has(key);
+      if (partitioned) this.partitions.add(key);
+      else this.partitions.delete(key);
+      this.recordFault({ time: this.now(), kind: "partition", a, b, partitioned });
+      this.trace("partition", a, { a, b, partitioned });
+    }
   }
 
   private applyScheduledFault(fault: Fault): void {

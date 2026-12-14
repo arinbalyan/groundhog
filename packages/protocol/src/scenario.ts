@@ -26,6 +26,8 @@ export interface FaultConfig {
   diskError: number;
   diskLatency: DiskLatency;
   networkLatency: NetworkLatency;
+  /** Virtual milliseconds charged per synchronous I/O request (0 disables). */
+  ioCostMs: number;
 }
 
 export interface ScenarioNode {
@@ -78,6 +80,7 @@ export const DEFAULT_FAULTS: FaultConfig = {
   diskError: 0.0,
   diskLatency: { readMs: 1, writeMs: 2, fsyncMs: 5 },
   networkLatency: { minMs: 1, maxMs: 10 },
+  ioCostMs: 0,
 };
 
 const SCENARIO_KEYS = new Set([
@@ -172,6 +175,7 @@ function parseFaults(value: unknown): FaultConfig {
     partition: numberField(value.partition, DEFAULT_FAULTS.partition, "faults.partition", 0, 1),
     partitionEveryMs: numberField(value.partitionEveryMs, DEFAULT_FAULTS.partitionEveryMs, "faults.partitionEveryMs", 1),
     diskError: numberField(value.diskError, DEFAULT_FAULTS.diskError, "faults.diskError", 0, 1),
+    ioCostMs: numberField(value.ioCostMs, DEFAULT_FAULTS.ioCostMs, "faults.ioCostMs", 0),
     diskLatency: {
       readMs: numberField(latency?.readMs, DEFAULT_FAULTS.diskLatency.readMs, "faults.diskLatency.readMs"),
       writeMs: numberField(latency?.writeMs, DEFAULT_FAULTS.diskLatency.writeMs, "faults.diskLatency.writeMs"),
