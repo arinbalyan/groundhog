@@ -28,9 +28,12 @@ seeded simulation, so you can:
 
 ## Features
 
-- Unmodified Node apps: a preload shim virtualizes `fs`, `net`, `dns`,
-  timers, `Math.random`/`crypto` randomness, `Date`/`performance`, `console`
-  and `process` - your app keeps calling ordinary Node APIs.
+- Unmodified Node apps: a preload shim virtualizes `fs`, `net`, `http`/`https`,
+  `dns`, timers, `Math.random`/`crypto` randomness, `Date`/`performance`,
+  `console` and `process` - your app keeps calling ordinary Node APIs.
+- Filesystem streams (`createReadStream`/`createWriteStream`) and the common
+  `fs` operations (`copyFile`, `cp`, `rm`, `rmdir`, `readdir` with dirents) run
+  on the virtual disk.
 - Virtual clock and seeded PRNG; every scheduling decision is deterministic.
 - Simulated TCP network with latency, drops, duplicates, delays and
   partitions.
@@ -38,8 +41,9 @@ seeded simulation, so you can:
   bugs (ack-before-fsync) are reproducible.
 - Fault injection: crashes, restarts, partitions, network drops, duplicates,
   delays, disk errors and BUGGIFY points.
-- JSONL traces, deterministic replay, failure shrinking, and a terminal plus
-  standalone HTML timeline viewer.
+- JSONL traces, deterministic replay, failure shrinking, seed-sweep fuzzing
+  with failure-signature grouping, and a terminal plus standalone HTML
+  timeline viewer.
 - Multi-node scenarios (server/client, replicas, ...) with one simulated node
   executing at a time.
 
@@ -62,6 +66,13 @@ Explore more seeds:
 
 ```bash
 node packages/cli/bin/groundhog.js run --scenario examples/kv-store/scenario.json --seeds 20
+```
+
+Sweep seeds and group distinct failures (optionally shrinking each one):
+
+```bash
+node packages/cli/bin/groundhog.js fuzz --scenario examples/kv-store/scenario.json --seeds 20 --max-failures 5
+node packages/cli/bin/groundhog.js fuzz --scenario examples/kv-store/scenario.json --seeds 5 --shrink
 ```
 
 Replay, shrink and view a failure:
