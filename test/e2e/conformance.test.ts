@@ -82,6 +82,22 @@ describe("conformance fixtures", () => {
   );
 
   it(
+    "runs Node child processes synchronously and deterministically",
+    async () => {
+      const cwd = path.resolve("test/fixtures/child");
+      const scenario = parseScenario({
+        name: "child-conformance",
+        seed: 1,
+        maxTimeMs: 10_000,
+        cwd,
+        nodes: [{ id: "app", command: ["node", "app.js"] }],
+      });
+      await expectDeterministic(scenario);
+    },
+    120_000,
+  );
+
+  it(
     "runs an HTTP/2 client and server over the simulated network deterministically",
     async () => {
       const cwd = path.resolve("test/fixtures/http2");

@@ -34,7 +34,7 @@ function block(target: object, names: string[], prefix: string): void {
 export function installUnsupported(): void {
   block(
     childProcess,
-    ["spawn", "spawnSync", "exec", "execSync", "execFile", "execFileSync", "fork"],
+    ["spawn", "exec", "execFile", "fork"],
     "child_process",
   );
   block(workerThreads, ["Worker"], "worker_threads");

@@ -22,6 +22,7 @@ source of nondeterminism if your app uses it).
 | `dns.resolve4` / `resolve6` / `resolve` (+ promises) | shimmed | `resolve4`/`resolve` map the host lookup; `resolve6` is empty; record queries fail with `ENODATA` |
 | `http2` | shimmed | Node's real HTTP/2 over `HttpSocket`; plaintext h2c only. `createSecureServer`/`https:` authorities run the same plaintext path because TLS is not modeled |
 | `fetch` | shimmed | Node `Request`/`Response`/`Headers` over the simulated `http`/`https` stack; follows redirects, honors abort signals, response body is buffered |
+| `child_process` | partial | `spawnSync`, `execSync` and `execFileSync` run a simulated child Node process (same virtual world, shared disk, captured stdio). `spawn`, `exec`, `execFile` and `fork` are blocked |
 | `dgram` | shimmed | UDP sockets over the simulated network: bind/send/close/address/connect and `message`/`listening`/`close` events; multicast and broadcast toggles are no-ops |
 | `console.*` | shimmed | forwarded to the host log (trace) |
 | `process.exit` | shimmed | reports `done` to the host before exiting |

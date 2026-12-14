@@ -89,6 +89,15 @@ interface NodeRuntime {
   helloReceived: boolean;
   appRng: Prng;
   buggifyCounters: Map<string, number>;
+  /** A child process whose stdin is a pipe instead of /dev/null. */
+  stdin: boolean;
+}
+
+interface ChildRun {
+  parent: NodeRuntime;
+  requestId: number;
+  stdout: string;
+  stderr: string;
 }
 
 const MAX_IO = 16 * 1024 * 1024;
@@ -102,6 +111,8 @@ export class Host implements SimEnv {
   private readonly clock = new VirtualClock();
   private readonly heap = new BinaryHeap<ScheduledEvent>((a, b) => (a.time !== b.time ? a.time - b.time : a.seq - b.seq));
   private readonly nodes = new Map<string, NodeRuntime>();
+  private readonly childRuns = new Map<string, ChildRun>();
+  private childSeq = 0;
   private readonly network: SimNetwork;
   private readonly rootRng: Prng;
   private readonly schedRng: Prng;
@@ -318,6 +329,7 @@ export class Host implements SimEnv {
           helloReceived: false,
           appRng: this.rootRng.fork(`app:${id}`),
           buggifyCounters: new Map(),
+          stdin: false,
         });
       }
     }
@@ -345,7 +357,7 @@ export class Host implements SimEnv {
     }
   }
 
-  private spawnProcess(node: NodeRuntime): void {
+  private spawnProcess(node: NodeRuntime, cwd = this.cwd): void {
     const generation = ++node.generation;
     const command = node.spec.command.map((arg) =>
       arg.replace(/\{\{id\}\}/g, node.id).replace(/\{\{index\}\}/g, String(node.index)),
@@ -367,9 +379,9 @@ export class Host implements SimEnv {
       ...node.spec.env,
     };
     const proc = spawn(file, args, {
-      cwd: this.cwd,
+      cwd,
       env,
-      stdio: ["ignore", "pipe", "pipe", "pipe", "pipe", "pipe"],
+      stdio: [node.stdin ? "pipe" : "ignore", "pipe", "pipe", "pipe", "pipe", "pipe"],
     });
     node.proc = proc;
     node.status = "starting";
@@ -433,6 +445,12 @@ export class Host implements SimEnv {
   }
 
   private onOutput(node: NodeRuntime, chunk: Buffer, isError: boolean): void {
+    const run = this.childRuns.get(node.id);
+    if (run) {
+      if (isError) run.stderr += chunk.toString("utf8");
+      else run.stdout += chunk.toString("utf8");
+      return;
+    }
     const key = isError ? "errBuffer" : "outBuffer";
     node[key] += chunk.toString("utf8");
     for (;;) {
@@ -562,6 +580,9 @@ export class Host implements SimEnv {
         }
         return;
       }
+      case "child.run":
+        this.handleChildRun(node, request);
+        return;
       case "udp.bind": {
         const port = request.port === 0 ? this.nextEphemeralPort++ : request.port;
         try {
@@ -589,11 +610,19 @@ export class Host implements SimEnv {
       case "fs":
         this.handleFs(node, request);
         return;
-      case "log":
-        this.trace("app.log", node.id, { level: request.level, message: request.message });
-        if (!this.options.quiet) this.options.log?.(`[${node.id}] ${request.message}`);
+      case "log": {
+        const run = this.childRuns.get(node.id);
+        if (run) {
+          this.trace("child.log", node.id, { level: request.level, message: request.message });
+          if (request.level === "error" || request.level === "warn") run.stderr += `${request.message}\n`;
+          else run.stdout += `${request.message}\n`;
+        } else {
+          this.trace("app.log", node.id, { level: request.level, message: request.message });
+          if (!this.options.quiet) this.options.log?.(`[${node.id}] ${request.message}`);
+        }
         this.respondResult(node, request.id, {});
         return;
+      }
       case "check": {
         this.trace("check", node.id, { name: request.name, ok: request.ok, details: request.details });
         if (!request.ok) {
@@ -617,6 +646,14 @@ export class Host implements SimEnv {
       }
       case "done": {
         this.trace("node.done", node.id, { code: request.code });
+        if (this.childRuns.has(node.id)) {
+          // Keep the node live until the OS process actually exits: its exit
+          // is a host event, so virtual time must not advance past it.
+          this.runningNode = null;
+          node.status = "blocked";
+          this.respondResult(node, request.id, {});
+          return;
+        }
         node.status = "done";
         this.runningNode = null;
         this.respondResult(node, request.id, {});
@@ -643,6 +680,65 @@ export class Host implements SimEnv {
   }
 
   // ------------------------------------------------------------- filesystem
+
+  private handleChildRun(parent: NodeRuntime, request: Extract<SdkRequest, { op: "child.run" }>): void {
+    const executable = request.command[0];
+    if (executable !== "node" && executable !== "nodejs" && executable !== process.execPath) {
+      this.respondError(
+        parent,
+        request.id,
+        "GROUNDHOG_UNSUPPORTED",
+        `child_process cannot run ${executable}: only Node commands are simulated`,
+      );
+      return;
+    }
+    const id = `${parent.id}:child:${++this.childSeq}`;
+    const index = this.nodes.size;
+    const ip = `10.1.${Math.floor(index / 250)}.${(index % 250) + 1}`;
+    this.nodeToIp.set(id, ip);
+    this.ipToNode.set(ip, id);
+    const spec: Scenario["nodes"][number] = {
+      id,
+      count: 1,
+      command: request.command,
+      env: request.env ?? {},
+      restart: false,
+      files: {},
+    };
+    const child: NodeRuntime = {
+      id,
+      index,
+      spec,
+      priority: index,
+      disk: parent.disk,
+      proc: null,
+      generation: 0,
+      status: "starting",
+      ctlBuffer: "",
+      outBuffer: "",
+      errBuffer: "",
+      pendingRequest: null,
+      gateRequest: null,
+      eventQueue: [],
+      timers: new Map(),
+      crashPending: false,
+      restartPending: false,
+      expectedExit: false,
+      helloReceived: false,
+      appRng: this.rootRng.fork(`app:${id}`),
+      buggifyCounters: new Map(),
+      stdin: request.input !== undefined,
+    };
+    this.nodes.set(id, child);
+    this.childRuns.set(id, { parent, requestId: request.id, stdout: "", stderr: "" });
+    parent.pendingRequest = request;
+    parent.status = "blocked";
+    this.runningNode = null;
+    this.spawnProcess(child, request.cwd ? nodePath.resolve(this.cwd, request.cwd) : this.cwd);
+    const stdin = child.proc ? (stdioOf(child.proc, 0) as Writable | null) : null;
+    stdin?.end(request.input ?? "");
+    this.pump();
+  }
 
   private handleFs(node: NodeRuntime, request: Extract<SdkRequest, { op: "fs" }>): void {
     const latency = request.sync ? 0 : this.fsLatency(request.call);
@@ -956,6 +1052,22 @@ export class Host implements SimEnv {
   private onExit(node: NodeRuntime, generation: number, code: number | null, signal: NodeJS.Signals | null): void {
     if (generation !== node.generation) return;
     node.proc = null;
+    const run = this.childRuns.get(node.id);
+    if (run) {
+      this.childRuns.delete(node.id);
+      this.nodes.delete(node.id);
+      this.nodeToIp.delete(node.id);
+      for (const [ip, id] of this.ipToNode) if (id === node.id) this.ipToNode.delete(ip);
+      this.trace("node.exit", node.id, { code, signal, expected: true });
+      run.parent.pendingRequest = null;
+      // The parent resumes inside the event that requested the child, so it is
+      // the running process again until its next gate request.
+      run.parent.status = "running";
+      this.runningNode = run.parent;
+      this.respondResult(run.parent, run.requestId, { status: code, signal, stdout: run.stdout, stderr: run.stderr });
+      this.pump();
+      return;
+    }
     if (this.finishing) return;
     if (this.runningNode === node) this.runningNode = null;
     if (node.expectedExit || node.crashPending) {
