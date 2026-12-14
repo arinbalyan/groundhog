@@ -22,6 +22,12 @@ interface Direction {
   ended: boolean;
 }
 
+interface UdpEndpoint {
+  node: string;
+  handle: number;
+  port: number;
+}
+
 interface Connection {
   id: number;
   client: string;
@@ -42,6 +48,7 @@ interface Connection {
 export class SimNetwork {
   private readonly listeners = new Map<string, Listener>();
   private readonly conns = new Map<number, Connection>();
+  private readonly udp = new Map<string, UdpEndpoint>();
   private nextConn = 1;
   private messageId = 0;
 
@@ -71,7 +78,10 @@ export class SimNetwork {
     const target = this.env.resolveHost(host);
     if (!target) throw new NetworkError("ENOTFOUND", `cannot resolve host ${host}`);
     const listener = this.listeners.get(`${target}:${port}`);
-    if (!listener) throw new NetworkError("ECONNREFUSED", `connection refused to ${target}:${port}`);
+    if (!listener) {
+      this.env.trace("net.refused", node, { to: target, port });
+      throw new NetworkError("ECONNREFUSED", `connection refused to ${target}:${port}`);
+    }
     const id = this.nextConn++;
     const conn: Connection = {
       id,
@@ -159,6 +169,9 @@ export class SimNetwork {
   }
 
   onNodeCrash(node: string): void {
+    for (const [key, endpoint] of this.udp) {
+      if (endpoint.node === node) this.udp.delete(key);
+    }
     for (const [key, listener] of this.listeners) {
       if (listener.node === node) this.listeners.delete(key);
     }
@@ -178,6 +191,84 @@ export class SimNetwork {
       }
       this.env.trace("net.reset", peer, { connId: conn.id, peer: node });
     }
+  }
+
+  udpBind(node: string, handle: number, port: number): void {
+    const key = `${node}:${port}`;
+    if (this.udp.has(key)) throw new NetworkError("EADDRINUSE", `port ${port} already in use on ${node}`);
+    this.udp.set(key, { node, handle, port });
+    this.env.trace("udp.bind", node, { port });
+  }
+
+  udpClose(node: string, handle: number): void {
+    for (const [key, endpoint] of this.udp) {
+      if (endpoint.node === node && endpoint.handle === handle) {
+        this.udp.delete(key);
+        this.env.trace("udp.close", node, { port: endpoint.port });
+      }
+    }
+  }
+
+  udpSend(node: string, handle: number, host: string, port: number, data: string): number {
+    const target = this.env.resolveHost(host);
+    if (!target) throw new NetworkError("ENOTFOUND", `cannot resolve host ${host}`);
+    const sender = [...this.udp.values()].find((endpoint) => endpoint.node === node && endpoint.handle === handle);
+    if (!sender) throw new NetworkError("EBADF", `UDP socket ${handle} is not bound`);
+    const messageId = ++this.messageId;
+    const decision = this.env.netFault(messageId, node, target);
+    const bytes = Buffer.from(data, "base64").length;
+    this.env.trace("udp.send", node, { to: target, port, bytes });
+    this.scheduleDatagram(node, target, port, sender.port, data, decision, false);
+    return bytes;
+  }
+
+  private scheduleDatagram(
+    from: string,
+    to: string,
+    port: number,
+    fromPort: number,
+    data: string,
+    decision: NetFaultDecision,
+    retried: boolean,
+  ): void {
+    const delay = this.latencyMs() + decision.extraDelayMs;
+    this.env.schedule(delay, () => {
+      if (this.env.isPartitioned(from, to)) {
+        this.env.trace("udp.blocked", from, { to, port });
+        return;
+      }
+      if (decision.drop && !retried) {
+        this.env.trace("udp.drop", from, { to, port });
+        return;
+      }
+      const peer = this.udp.get(`${to}:${port}`);
+      if (!peer) {
+        this.env.trace("udp.unreachable", from, { to, port });
+        return;
+      }
+      this.env.deliver(peer.node, {
+        type: "udp.message",
+        handle: peer.handle,
+        remoteNode: from,
+        remotePort: fromPort,
+        data,
+      });
+      this.env.trace("udp.deliver", peer.node, { from, port });
+      if (decision.duplicate) {
+        this.env.schedule(5, () => {
+          const again = this.udp.get(`${to}:${port}`);
+          if (!again) return;
+          this.env.deliver(again.node, {
+            type: "udp.message",
+            handle: again.handle,
+            remoteNode: from,
+            remotePort: fromPort,
+            data,
+          });
+          this.env.trace("udp.duplicate", again.node, { from, port });
+        });
+      }
+    });
   }
 
   private mustConn(connId: number): Connection {

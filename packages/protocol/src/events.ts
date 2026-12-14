@@ -19,4 +19,13 @@ export type SimEvent =
   | { seq: number; time: number; type: "net.data"; connId: number; side: NetSide; data: string; streamSeq: number }
   | { seq: number; time: number; type: "net.end"; connId: number; side: NetSide; streamSeq: number }
   | { seq: number; time: number; type: "net.error"; connId: number; side: NetSide; code: string; message: string }
+  | {
+      seq: number;
+      time: number;
+      type: "udp.message";
+      handle: number;
+      remoteNode: string;
+      remotePort: number;
+      data: string;
+    }
   | { seq: number; time: number; type: "shutdown"; reason: string };

@@ -62,6 +62,26 @@ describe("conformance fixtures", () => {
   );
 
   it(
+    "exchanges UDP datagrams through the simulated network deterministically",
+    async () => {
+      const cwd = path.resolve("test/fixtures/udp");
+      const scenario = parseScenario({
+        name: "udp-conformance",
+        seed: 1,
+        maxTimeMs: 2_000,
+        cwd,
+        nodes: [
+          { id: "server", command: ["node", "server.js"] },
+          { id: "client", command: ["node", "client.js"] },
+        ],
+        faults: { networkLatency: { minMs: 1, maxMs: 3 } },
+      });
+      await expectDeterministic(scenario);
+    },
+    120_000,
+  );
+
+  it(
     "runs fs streams, cp, rm and dirents on the virtual disk deterministically",
     async () => {
       const cwd = path.resolve("test/fixtures/fs");

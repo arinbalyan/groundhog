@@ -263,7 +263,8 @@ class SimServer extends EventEmitter {
     return this;
   }
 
-  address(): { address: string; family: string; port: number } {
+  address(): { address: string; family: string; port: number } | null {
+    if (!this.listening) return null;
     return { address: "0.0.0.0", family: "IPv4", port: this.port };
   }
 

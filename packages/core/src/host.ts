@@ -562,6 +562,30 @@ export class Host implements SimEnv {
         }
         return;
       }
+      case "udp.bind": {
+        const port = request.port === 0 ? this.nextEphemeralPort++ : request.port;
+        try {
+          this.network.udpBind(node.id, request.handle, port);
+          this.respondResult(node, request.id, { port });
+        } catch (error) {
+          this.respondThrown(node, request.id, error);
+        }
+        return;
+      }
+      case "udp.send": {
+        try {
+          const bytes = this.network.udpSend(node.id, request.handle, request.host, request.port, request.data);
+          this.respondResult(node, request.id, { bytes });
+        } catch (error) {
+          this.respondThrown(node, request.id, error);
+        }
+        return;
+      }
+      case "udp.close": {
+        this.network.udpClose(node.id, request.handle);
+        this.respondResult(node, request.id, {});
+        return;
+      }
       case "fs":
         this.handleFs(node, request);
         return;

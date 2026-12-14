@@ -18,14 +18,16 @@ source of nondeterminism if your app uses it).
 | `net` server/socket | shimmed | listen/connect/write/end/destroy/closeServer; TCP-like stream. Direct `new net.Socket({fd})` (Node stdio) stays a real socket |
 | `http` / `https` | shimmed | Node's real HTTP parser and client bridged to `SimSocket`; server `listen`/`close`/`address` are simulated. Automatic `Date` response header is suppressed for determinism. TLS is **not** modeled: `https` uses the same plaintext in-process path |
 | `dns.lookup` and `dns.promises.lookup` | shimmed | host resolves node ids and IPs; other names fail |
+| `dns.resolve4` / `resolve6` / `resolve` (+ promises) | shimmed | `resolve4`/`resolve` map the host lookup; `resolve6` is empty; record queries fail with `ENODATA` |
+| `dgram` | shimmed | UDP sockets over the simulated network: bind/send/close/address/connect and `message`/`listening`/`close` events; multicast and broadcast toggles are no-ops |
 | `console.*` | shimmed | forwarded to the host log (trace) |
 | `process.exit` | shimmed | reports `done` to the host before exiting |
 | `process.env` | augmented | `GROUNDHOG_NODE_ID`, `GROUNDHOG_SEED`, `GROUNDHOG_APP_ROOT`, `GROUNDHOG_CTL_IN/OUT/EVT` |
 | `child_process`, `worker_threads`, `cluster` | blocked | throws `GROUNDHOG_UNSUPPORTED` instead of escaping the simulation |
-| `http2`, `dgram`, `tls` | blocked | throws `GROUNDHOG_UNSUPPORTED` |
+| `http2`, `tls` | blocked | throws `GROUNDHOG_UNSUPPORTED` |
 | `fetch`, `undici` | blocked | throws `GROUNDHOG_UNSUPPORTED` |
 | `fs.watch`/`watchFile`, `chmod`, `chown`, `utimes`, `link`, `readv`/`writev`, `opendir`, `statfs`, `glob` | blocked | throws `GROUNDHOG_UNSUPPORTED` rather than touching the real filesystem |
-| `net` TLS, `dns.resolve*` | blocked / not shimmed | TLS throws `GROUNDHOG_UNSUPPORTED`; `dns.resolve*` is unsupported |
+| `net` TLS | blocked | TLS throws `GROUNDHOG_UNSUPPORTED`; `https` runs plaintext inside the virtual world |
 | `SharedArrayBuffer` / `Atomics` | not shimmed | no shared-memory scheduling control |
 | `crypto` hashing/signing | not shimmed | deterministic and left as real Node |
 | `process.nextTick`, promises, microtasks | not shimmed | run inside the granted turn, as in real Node |

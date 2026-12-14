@@ -49,6 +49,9 @@ export type SdkRequest =
   | { id: number; op: "net.destroy"; connId: number; side: NetSide }
   | { id: number; op: "net.closeServer"; handle: number }
   | { id: number; op: "dns.lookup"; hostname: string }
+  | { id: number; op: "udp.bind"; handle: number; port: number }
+  | { id: number; op: "udp.send"; handle: number; host: string; port: number; data: string }
+  | { id: number; op: "udp.close"; handle: number }
   | { id: number; op: "fs"; call: FsCall; sync: boolean }
   | { id: number; op: "log"; level: "log" | "info" | "warn" | "error"; message: string }
   | { id: number; op: "check"; name: string; ok: boolean; details?: unknown }

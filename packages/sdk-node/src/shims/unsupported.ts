@@ -1,6 +1,5 @@
 import childProcess = require("node:child_process");
 import cluster = require("node:cluster");
-import dgram = require("node:dgram");
 import fs = require("node:fs");
 import http2 = require("node:http2");
 import tls = require("node:tls");
@@ -91,7 +90,6 @@ export function installUnsupported(): void {
     "fs.promises",
   );
   block(http2, ["connect", "createServer"], "http2");
-  block(dgram, ["createSocket"], "dgram");
   block(tls, ["connect", "createServer"], "tls");
 
   if (typeof globalThis.fetch === "function") {

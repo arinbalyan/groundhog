@@ -266,19 +266,28 @@ class SimReadStream extends stream.Readable {
       emitClose: options.emitClose ?? true,
     });
     this.autoClose = options.autoClose ?? true;
-    this.fd =
-      options.fd ?? rpc<number>({ name: "open", path: pathOf(path), flags: options.flags ?? "r", mode: options.mode }, true);
+    let fd = -1;
+    try {
+      fd = options.fd ?? rpc<number>({ name: "open", path: pathOf(path), flags: options.flags ?? "r", mode: options.mode }, true);
+    } catch (error) {
+      // Real streams report a failed open as an async 'error', never a throw.
+      const failure = fsError(error);
+      queueMicrotask(() => this.destroy(failure));
+    }
+    this.fd = fd;
     this.pos = options.start ?? 0;
     this.end = options.end ?? Infinity;
-    queueMicrotask(() => {
-      if (this.destroyed) return;
-      this.emit("open", this.fd);
-      this.emit("ready");
-    });
+    if (fd >= 0) {
+      queueMicrotask(() => {
+        if (this.destroyed) return;
+        this.emit("open", this.fd);
+        this.emit("ready");
+      });
+    }
   }
 
   _read(size: number): void {
-    if (this.destroyed) return;
+    if (this.destroyed || this.fd < 0) return;
     if (this.pos > this.end) {
       this.push(null);
       this.finish();
@@ -308,7 +317,7 @@ class SimReadStream extends stream.Readable {
   }
 
   _destroy(error: Error | null, callback: (error?: Error | null) => void): void {
-    if (this.autoClose && !this.fdClosed) {
+    if (this.autoClose && !this.fdClosed && this.fd >= 0) {
       this.fdClosed = true;
       try {
         rpc({ name: "close", fd: this.fd }, true);
