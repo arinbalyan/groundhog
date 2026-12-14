@@ -1,4 +1,6 @@
 import fs = require("node:fs");
+import nodePath = require("node:path");
+import stream = require("node:stream");
 import type { FsCall, FsStat } from "@groundhog/protocol";
 import { resultOf, send } from "../channel";
 
@@ -102,6 +104,279 @@ class Stats {
 
 /** fds 0-9 belong to stdio and the host control channel, never to the virtual disk. */
 const RESERVED_FDS = 10;
+
+class Dirent {
+  constructor(
+    readonly name: string,
+    readonly parentPath: string,
+    private readonly kind: "file" | "dir" | "link",
+  ) {}
+
+  get path(): string {
+    return this.parentPath;
+  }
+
+  isFile(): boolean {
+    return this.kind === "file";
+  }
+
+  isDirectory(): boolean {
+    return this.kind === "dir";
+  }
+
+  isSymbolicLink(): boolean {
+    return this.kind === "link";
+  }
+
+  isBlockDevice(): boolean {
+    return false;
+  }
+
+  isCharacterDevice(): boolean {
+    return false;
+  }
+
+  isFIFO(): boolean {
+    return false;
+  }
+
+  isSocket(): boolean {
+    return false;
+  }
+}
+
+function direntFor(parent: string, name: string): Dirent {
+  try {
+    const stat = rpc<FsStat>({ name: "lstat", path: nodePath.join(parent, name) }, true);
+    return new Dirent(name, parent, stat.isSymbolicLink ? "link" : stat.isDirectory ? "dir" : "file");
+  } catch {
+    return new Dirent(name, parent, "file");
+  }
+}
+
+function readdirImpl(path: PathLike, options?: unknown): string[] | Dirent[] {
+  const names = rpc<string[]>({ name: "readdir", path: pathOf(path) }, true);
+  const withFileTypes = Boolean(
+    options && typeof options === "object" && (options as { withFileTypes?: boolean }).withFileTypes,
+  );
+  return withFileTypes ? names.map((name) => direntFor(pathOf(path), name)) : names;
+}
+
+interface CpOptions {
+  recursive?: boolean;
+  force?: boolean;
+  errorOnExist?: boolean;
+}
+
+interface RmOptions {
+  recursive?: boolean;
+  force?: boolean;
+}
+
+function copyFileImpl(src: PathLike, dst: PathLike, mode?: number): void {
+  const from = pathOf(src);
+  const to = pathOf(dst);
+  if ((mode ?? 0) & fs.constants.COPYFILE_EXCL && Boolean(rpc<boolean>({ name: "exists", path: to }, true))) {
+    throw Object.assign(new Error(`EEXIST: file already exists, copyfile '${from}' -> '${to}'`), { code: "EEXIST" });
+  }
+  const data = readData({ name: "readFile", path: from }, true);
+  rpc({ name: "writeFile", path: to, data: data.toString("base64") }, true);
+}
+
+function cpImpl(src: PathLike, dst: PathLike, options?: CpOptions, depth = 0): void {
+  if (depth > 100) throw Object.assign(new Error("ELOOP: too many levels of symbolic links"), { code: "ELOOP" });
+  const from = pathOf(src);
+  const to = pathOf(dst);
+  const stat = rpc<FsStat>({ name: "stat", path: from }, true);
+  if (stat.isDirectory) {
+    if (!options?.recursive) {
+      throw Object.assign(new Error(`ERR_FS_EISDIR: path is a directory: '${from}'`), { code: "ERR_FS_EISDIR" });
+    }
+    rpc({ name: "mkdir", path: to, recursive: true }, true);
+    for (const name of rpc<string[]>({ name: "readdir", path: from }, true)) {
+      cpImpl(nodePath.join(from, name), nodePath.join(to, name), options, depth + 1);
+    }
+    return;
+  }
+  if (rpc<boolean>({ name: "exists", path: to }, true)) {
+    if (options?.force === false) {
+      if (options.errorOnExist) throw Object.assign(new Error(`EEXIST: file already exists: '${to}'`), { code: "EEXIST" });
+      return;
+    }
+  }
+  copyFileImpl(from, to);
+}
+
+function rmImpl(path: PathLike, options?: RmOptions): void {
+  const target = pathOf(path);
+  try {
+    const stat = rpc<FsStat>({ name: "lstat", path: target }, true);
+    if (stat.isDirectory) {
+      if (!options?.recursive) {
+        rpc({ name: "rmdir", path: target }, true);
+        return;
+      }
+      for (const name of rpc<string[]>({ name: "readdir", path: target }, true)) {
+        rmImpl(nodePath.join(target, name), options);
+      }
+      rpc({ name: "rmdir", path: target }, true);
+      return;
+    }
+    rpc({ name: "unlink", path: target }, true);
+  } catch (error) {
+    if (options?.force && (error as { code?: string }).code === "ENOENT") return;
+    throw error;
+  }
+}
+
+interface ReadStreamOptions {
+  fd?: number;
+  flags?: string;
+  mode?: number;
+  start?: number;
+  end?: number;
+  encoding?: BufferEncoding;
+  autoClose?: boolean;
+  emitClose?: boolean;
+  highWaterMark?: number;
+}
+
+interface WriteStreamOptions {
+  fd?: number;
+  flags?: string;
+  mode?: number;
+  start?: number;
+  encoding?: BufferEncoding;
+  autoClose?: boolean;
+  emitClose?: boolean;
+  highWaterMark?: number;
+}
+
+class SimReadStream extends stream.Readable {
+  private readonly fd: number;
+  private pos: number;
+  private readonly end: number;
+  private readonly autoClose: boolean;
+  private fdClosed = false;
+
+  constructor(path: PathLike, options: ReadStreamOptions = {}) {
+    super({
+      encoding: options.encoding,
+      highWaterMark: options.highWaterMark,
+      emitClose: options.emitClose ?? true,
+    });
+    this.autoClose = options.autoClose ?? true;
+    this.fd =
+      options.fd ?? rpc<number>({ name: "open", path: pathOf(path), flags: options.flags ?? "r", mode: options.mode }, true);
+    this.pos = options.start ?? 0;
+    this.end = options.end ?? Infinity;
+    queueMicrotask(() => {
+      if (this.destroyed) return;
+      this.emit("open", this.fd);
+      this.emit("ready");
+    });
+  }
+
+  _read(size: number): void {
+    if (this.destroyed) return;
+    if (this.pos > this.end) {
+      this.push(null);
+      this.finish();
+      return;
+    }
+    const length = Math.max(0, Math.min(size, this.end - this.pos + 1));
+    try {
+      const data = readData({ name: "read", fd: this.fd, length, position: this.pos }, true);
+      this.pos += data.length;
+      if (data.length === 0) {
+        this.push(null);
+        this.finish();
+      } else {
+        this.push(data);
+      }
+    } catch (error) {
+      this.destroy(fsError(error));
+    }
+  }
+
+  private finish(): void {
+    if (!this.autoClose) return;
+    // Destroy after 'end', not before it: destroying synchronously after
+    // push(null) drops the pending end event and the consumer never sees it.
+    if (this.readableEnded) this.destroy();
+    else this.once("end", () => this.destroy());
+  }
+
+  _destroy(error: Error | null, callback: (error?: Error | null) => void): void {
+    if (this.autoClose && !this.fdClosed) {
+      this.fdClosed = true;
+      try {
+        rpc({ name: "close", fd: this.fd }, true);
+      } catch {
+        // already closed
+      }
+    }
+    callback(error);
+  }
+}
+
+class SimWriteStream extends stream.Writable {
+  private readonly fd: number;
+  private pos: number;
+  private readonly autoClose: boolean;
+  private fdClosed = false;
+
+  constructor(path: PathLike, options: WriteStreamOptions = {}) {
+    super({
+      decodeStrings: true,
+      defaultEncoding: options.encoding ?? "utf8",
+      highWaterMark: options.highWaterMark,
+      emitClose: options.emitClose ?? true,
+    });
+    this.autoClose = options.autoClose ?? true;
+    this.fd =
+      options.fd ?? rpc<number>({ name: "open", path: pathOf(path), flags: options.flags ?? "w", mode: options.mode }, true);
+    this.pos = options.start ?? 0;
+    queueMicrotask(() => {
+      if (this.destroyed) return;
+      this.emit("open", this.fd);
+      this.emit("ready");
+    });
+  }
+
+  _write(chunk: Buffer, _encoding: BufferEncoding, callback: (error?: Error | null) => void): void {
+    try {
+      const written = rpc<number>(
+        { name: "write", fd: this.fd, data: chunk.toString("base64"), position: this.pos },
+        true,
+      );
+      this.pos += written;
+      callback();
+    } catch (error) {
+      callback(fsError(error));
+    }
+  }
+
+  _final(callback: (error?: Error | null) => void): void {
+    if (this.autoClose) this.close();
+    callback();
+  }
+
+  _destroy(error: Error | null, callback: (error?: Error | null) => void): void {
+    if (this.autoClose) this.close();
+    callback(error);
+  }
+
+  private close(): void {
+    if (this.fdClosed) return;
+    this.fdClosed = true;
+    try {
+      rpc({ name: "close", fd: this.fd }, true);
+    } catch {
+      // already closed
+    }
+  }
+}
 
 export function installFs(): void {
   const module = fs as unknown as Record<string, unknown>;
@@ -209,6 +484,10 @@ export function installFs(): void {
       rpc({ name: "fsync", fd }, false);
     }, callback);
   }) as unknown as typeof fs.fsync;
+
+  // fdatasync only guarantees the data; fsync is a correct superset here.
+  module.fdatasyncSync = module.fsyncSync as unknown as typeof fs.fdatasyncSync;
+  module.fdatasync = module.fsync as unknown as typeof fs.fdatasync;
 
   module.readSync = ((fd: number, buffer: NodeJS.ArrayBufferView, offset = 0, length = buffer.byteLength - offset, position: number | null = null) => {
     if (fd < RESERVED_FDS) return realReadSync(fd, buffer, offset, length, position) as number;
@@ -328,10 +607,12 @@ export function installFs(): void {
     later(() => new Stats(rpc<FsStat>({ name: "fstat", fd }, false)), callback);
   }) as unknown as typeof fs.fstat;
 
-  module.readdirSync = ((path: PathLike) => rpc<string[]>({ name: "readdir", path: pathOf(path) }, true)) as unknown as typeof fs.readdirSync;
-  module.readdir = ((path: PathLike, options: unknown, callback?: Callback<string[]>) => {
-    const cb = (typeof options === "function" ? options : callback) as Callback<string[]>;
-    later(() => rpc<string[]>({ name: "readdir", path: pathOf(path) }, false), cb);
+  module.readdirSync = ((path: PathLike, options?: unknown) =>
+    readdirImpl(path, options)) as unknown as typeof fs.readdirSync;
+  module.readdir = ((path: PathLike, options: unknown, callback?: Callback<string[] | Dirent[]>) => {
+    const cb = (typeof options === "function" ? options : callback) as Callback<string[] | Dirent[]>;
+    const opts = typeof options === "function" ? undefined : options;
+    later(() => readdirImpl(path, opts), cb);
   }) as unknown as typeof fs.readdir;
 
   module.mkdirSync = ((path: PathLike, options?: unknown) => {
@@ -379,6 +660,42 @@ export function installFs(): void {
     }, callback);
   }) as unknown as typeof fs.unlink;
 
+  module.rmdirSync = ((path: PathLike) => {
+    rpc({ name: "rmdir", path: pathOf(path) }, true);
+  }) as unknown as typeof fs.rmdirSync;
+  module.rmdir = ((path: PathLike, callback: Callback<void>) => {
+    later(() => {
+      rpc({ name: "rmdir", path: pathOf(path) }, false);
+    }, callback);
+  }) as unknown as typeof fs.rmdir;
+
+  module.copyFileSync = ((src: PathLike, dst: PathLike, mode?: number) => {
+    copyFileImpl(src, dst, mode);
+  }) as unknown as typeof fs.copyFileSync;
+  module.copyFile = ((src: PathLike, dst: PathLike, mode: unknown, callback?: Callback<void>) => {
+    const cb = (typeof mode === "function" ? mode : callback) as Callback<void>;
+    const flags = typeof mode === "number" ? mode : undefined;
+    later(() => copyFileImpl(src, dst, flags), cb);
+  }) as unknown as typeof fs.copyFile;
+
+  module.cpSync = ((src: PathLike, dst: PathLike, options?: CpOptions) => {
+    cpImpl(src, dst, options);
+  }) as unknown as typeof fs.cpSync;
+  module.cp = ((src: PathLike, dst: PathLike, options: unknown, callback?: Callback<void>) => {
+    const cb = (typeof options === "function" ? options : callback) as Callback<void>;
+    const opts = typeof options === "function" ? undefined : (options as CpOptions);
+    later(() => cpImpl(src, dst, opts), cb);
+  }) as unknown as typeof fs.cp;
+
+  module.rmSync = ((path: PathLike, options?: RmOptions) => {
+    rmImpl(path, options);
+  }) as unknown as typeof fs.rmSync;
+  module.rm = ((path: PathLike, options: unknown, callback?: Callback<void>) => {
+    const cb = (typeof options === "function" ? options : callback) as Callback<void>;
+    const opts = typeof options === "function" ? undefined : (options as RmOptions);
+    later(() => rmImpl(path, opts), cb);
+  }) as unknown as typeof fs.rm;
+
   module.renameSync = ((from: PathLike, to: PathLike) => {
     rpc({ name: "rename", from: pathOf(from), to: pathOf(to) }, true);
   }) as unknown as typeof fs.renameSync;
@@ -407,6 +724,13 @@ export function installFs(): void {
     }, cb);
   }) as unknown as typeof fs.access;
 
+  module.createReadStream = ((path: PathLike, options?: ReadStreamOptions) =>
+    new SimReadStream(path, options)) as unknown as typeof fs.createReadStream;
+  module.createWriteStream = ((path: PathLike, options?: WriteStreamOptions) =>
+    new SimWriteStream(path, options)) as unknown as typeof fs.createWriteStream;
+  module.ReadStream = SimReadStream as unknown as typeof fs.ReadStream;
+  module.WriteStream = SimWriteStream as unknown as typeof fs.WriteStream;
+
   const promises = module.promises as Record<string, unknown>;
   if (promises) {
     const wrap = <T>(fn: (...args: never[]) => void): ((...args: unknown[]) => Promise<T>) =>
@@ -432,5 +756,9 @@ export function installFs(): void {
     promises.unlink = wrap<void>(module.unlink as never);
     promises.rename = wrap<void>(module.rename as never);
     promises.access = wrap<void>(module.access as never);
+    promises.copyFile = wrap<void>(module.copyFile as never);
+    promises.cp = wrap<void>(module.cp as never);
+    promises.rm = wrap<void>(module.rm as never);
+    promises.rmdir = wrap<void>(module.rmdir as never);
   }
 }

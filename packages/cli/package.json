@@ -2,7 +2,7 @@
   "name": "@groundhog/cli",
   "version": "0.1.0",
   "description": "The groundhog command line",
-  "license": "Apache-2.0",
+  "license": "SEE LICENSE IN LICENSE",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "bin": {

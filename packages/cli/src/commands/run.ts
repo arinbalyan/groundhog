@@ -10,7 +10,7 @@ export function writeTraceFile(trace: TraceFile, file: string): void {
   writeFileSync(file, `${lines.join("\n")}\n`, "utf8");
 }
 
-function safeName(name: string): string {
+export function safeName(name: string): string {
   return name.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "scenario";
 }
 

@@ -42,14 +42,44 @@ give exact replay from a seed, which is a prerequisite but not the same thing.
    other stacks; the JS/TS options above either require a new runtime or do not
    run real app processes.
 
+## Recent sources (2026 refresh)
+
+- FoundationDB's TestHarness2 performs probabilistic determinism checks (5%
+  by default, `--unseed-check-ratio`) and preserves both traces when a check
+  fails - exact replay is verified, not assumed
+  ([TestHarness2 README](https://github.com/apple/foundationdb/blob/main/contrib/TestHarness2/README.md)).
+- Antithesis is built on a custom deterministic hypervisor that runs the whole
+  system on a single CPU core and parallelizes runs; determinism is enforced
+  below the application, not through a runtime API
+  ([deterministic hypervisor](https://antithesis.com/blog/deterministic_hypervisor/),
+  [how Antithesis works](https://antithesis.com/docs/introduction/how_antithesis_works/)).
+- TigerBeetle extends VOPR with protocol-aware DST and argues for physical
+  determinism: replicas converge to byte-for-byte identical state
+  ([protocol-aware DST](https://tigerbeetle.com/blog/2026-08-20-protocol-aware-dst/),
+  [VOPR docs](https://github.com/tigerbeetle/tigerbeetle/blob/main/docs/internals/vopr.md)).
+- S2's write-up documents the practical path for async Rust teams: a seeded
+  simulator plus generated workloads rather than hand-written fault tests
+  ([Deterministic simulation testing for async Rust](https://s2.dev/blog/dst)).
+- Recent comparisons of madsim, turmoil, loom and shuttle underline the
+  trade-off Groundhog avoids: each Rust option buys control by changing the
+  runtime or the harness
+  ([MadSim vs turmoil](https://faun.dev/toolbox/madsim-vs-turmoil/),
+  [Simulation Testing in 2026](https://www.pistack.xyz/posts/2026-11-11-deterministic-simulation-testing-madsim-turmoil-loom-shuttle/)).
+
 ## Sources
 
 - FoundationDB simulation: https://apple.github.io/foundationdb/testing
+- FoundationDB TestHarness2 determinism checks: https://github.com/apple/foundationdb/blob/main/contrib/TestHarness2/README.md
 - BUGGIFY: https://transactional.blog/simulation/buggify
 - TigerBeetle VOPR: https://github.com/tigerbeetle/tigerbeetle/blob/main/docs/internals/vopr.md
+- TigerBeetle protocol-aware DST: https://tigerbeetle.com/blog/2026-08-20-protocol-aware-dst/
 - TigerBeetle liveness simulation: https://tigerbeetle.com/blog/2023-07-06-simulation-testing-for-liveness/
 - Antithesis DST overview: https://antithesis.com/docs/resources/deterministic_simulation_testing/
 - Antithesis product/how it works: https://antithesis.com/product/ , https://antithesis.com/docs/introduction/how_antithesis_works/
+- Antithesis deterministic hypervisor: https://antithesis.com/blog/deterministic_hypervisor/
+- S2 DST for async Rust: https://s2.dev/blog/dst
+- MadSim vs turmoil: https://faun.dev/toolbox/madsim-vs-turmoil/
+- Simulation Testing in 2026: https://www.pistack.xyz/posts/2026-11-11-deterministic-simulation-testing-madsim-turmoil-loom-shuttle/
 - madsim: https://github.com/madsim-rs/madsim
 - turmoil: https://github.com/tokio-rs/turmoil
 - Chronos: https://github.com/sx4im/chronos , https://www.npmjs.com/package/@sx4im/chronos-vitest

@@ -332,6 +332,7 @@ function route(event: SimEvent): void {
 }
 
 const RealSocket = net.Socket;
+const RealServer = net.Server;
 
 export function installNet(): void {
   const module = net as unknown as Record<string, unknown>;
@@ -347,7 +348,21 @@ export function installNet(): void {
     if (options && typeof options.fd === "number") return new RealSocket(options as never);
     return new SimSocket();
   } as unknown as typeof net.Socket;
-  module.Server = SimServer as unknown as typeof net.Server;
+  // Node internals (http) call net.Socket.prototype methods on the socket they
+  // are given, so the facade must expose the real prototype.
+  (module.Socket as unknown as { prototype: object }).prototype = RealSocket.prototype;
+  module.Server = function (this: unknown, options?: unknown, listener?: unknown) {
+    if (new.target) {
+      // Direct construction stays simulated.
+      const callback = typeof options === "function" ? options : listener;
+      return new SimServer(callback as never);
+    }
+    // Node's http.Server calls net.Server.call(this, ...): initialize the
+    // target with the real net.Server fields, then the http shim overrides
+    // listen/close/address on that instance to use the simulated network.
+    return (RealServer as unknown as (...args: unknown[]) => void).call(this, options, listener);
+  } as unknown as typeof net.Server;
+  (module.Server as unknown as { prototype: object }).prototype = RealServer.prototype;
 
   onEvent("net.accept", accept);
   onEvent("net.connected", route);

@@ -60,9 +60,11 @@ Responses (`HostResponse`):
 | `crash` | `{ reason, time }` | this process is being killed |
 
 `fs` calls carry an `FsCall` (`open`, `read`, `write`, `fsync`, `close`,
-`stat`, `readdir`, `mkdir`, `unlink`, `rename`, `readFile`, `writeFile`,
-`appendFile`, `exists`) and a `sync` flag. Async calls complete after a virtual
-disk latency; the host answers when the operation completes.
+`stat`, `lstat`, `fstat`, `symlink`, `readlink`, `realpath`, `truncate`,
+`ftruncate`, `readdir`, `mkdir`, `rmdir`, `unlink`, `rename`, `readFile`,
+`readFileFd`, `writeFile`, `appendFile`, `exists`) and a `sync` flag. Async
+calls complete after a virtual disk latency; the host answers when the
+operation completes.
 
 ## Events (host → SDK)
 
