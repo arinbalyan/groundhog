@@ -269,12 +269,15 @@ The preload shim virtualizes:
 | Output | `console.*` (forwarded to the trace) |
 | Process | `process.exit`; augmented `process.env` with `GROUNDHOG_*` variables |
 
-Not simulated (they behave like real Node and are sources of nondeterminism):
-`child_process`, `worker_threads`, `cluster`, `http`/`https`/`http2`,
-`fetch`/`undici`, `dgram`, TLS, `dns.resolve*`, `fs.watch`/`fs.watchFile`, and
-`SharedArrayBuffer`/`Atomics`. Crypto hashing and signing are deterministic and
-left as real Node; `process.nextTick`, promises and microtasks run inside the
-granted turn as in real Node.
+`http`/`https`, `dgram` (UDP) and `dns.resolve*` are also shimmed; `https` runs
+plaintext inside the virtual world because TLS is not modeled.
+
+Blocked with `GROUNDHOG_UNSUPPORTED` (never leaked to the real world):
+`child_process`, `worker_threads`, `cluster`, `http2`, TLS, `fetch`/`undici`,
+`fs.watch`/`fs.watchFile`, `chmod`/`chown`, and `SharedArrayBuffer`/`Atomics`.
+Crypto hashing and signing are deterministic and left as real Node;
+`process.nextTick`, promises and microtasks run inside the granted turn as in
+real Node.
 
 See [docs/shim-inventory.md](shim-inventory.md) for the exact status of each
 API and the rules for adding a shim.

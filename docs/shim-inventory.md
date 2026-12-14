@@ -32,6 +32,21 @@ source of nondeterminism if your app uses it).
 | `crypto` hashing/signing | not shimmed | deterministic and left as real Node |
 | `process.nextTick`, promises, microtasks | not shimmed | run inside the granted turn, as in real Node |
 
+## Known limits and why
+
+- **TLS**: Node's TLS is OpenSSL. The handshake draws from OpenSSL's internal
+  RNG, which the seeded `crypto` shim cannot control, so a real handshake would
+  make traces nondeterministic. `https` therefore runs plaintext inside the
+  virtual world. A deterministic TLS would need a JS implementation.
+- **`worker_threads` / `cluster`**: real threads run concurrently. Making them
+  deterministic would require pausing every thread outside its granted turn,
+  which JavaScript cannot do without cooperative hooks in every thread.
+- **`child_process`**: needs dynamic simulated nodes, stdio bridging, exit
+  codes and signals. It is blocked rather than leaking to the real OS.
+- **`http2` / `fetch`**: protocol stacks layered on the networking above.
+- **`fs.watch`**: needs change notifications from the host disk; not
+  implemented yet.
+
 ## Rules
 
 - Shim modules use `import x = require("node:x")` so the shared module object
