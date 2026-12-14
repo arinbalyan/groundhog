@@ -1,3 +1,4 @@
+import { EventEmitter } from "node:events";
 import fs = require("node:fs");
 import nodePath = require("node:path");
 import stream = require("node:stream");
@@ -387,6 +388,87 @@ class SimWriteStream extends stream.Writable {
   }
 }
 
+interface WatchOptions {
+  recursive?: boolean;
+  encoding?: BufferEncoding;
+}
+
+function watchSnapshot(target: string, recursive: boolean): Map<string, string> {
+  const entries = new Map<string, string>();
+  const visit = (absolute: string, relative: string): void => {
+    let stat: Stats;
+    try {
+      stat = new Stats(rpc<FsStat>({ name: "stat", path: absolute }, true));
+    } catch {
+      return;
+    }
+    entries.set(relative, `${stat.mtimeMs}:${stat.size}:${stat.isDirectory() ? "d" : "f"}`);
+    if (!recursive || !stat.isDirectory()) return;
+    let names: string[];
+    try {
+      names = rpc<string[]>({ name: "readdir", path: absolute }, true);
+    } catch {
+      return;
+    }
+    for (const name of names) {
+      visit(nodePath.join(absolute, name), relative ? `${relative}/${name}` : name);
+    }
+  };
+  visit(target, "");
+  return entries;
+}
+
+/**
+ * fs.watch is a polling watcher over the virtual disk: the host has no
+ * change-notification stream, and polling keeps the result deterministic
+ * because the interval is a simulated timer.
+ */
+class SimFSWatcher extends EventEmitter {
+  private readonly timer: ReturnType<typeof setInterval>;
+  private previous: Map<string, string>;
+  private closed = false;
+
+  constructor(
+    private readonly target: string,
+    private readonly recursive: boolean,
+    listener?: (eventType: string, filename: string) => void,
+  ) {
+    super();
+    if (listener) this.on("change", listener);
+    this.previous = watchSnapshot(target, recursive);
+    this.timer = setInterval(() => this.poll(), 50);
+  }
+
+  private poll(): void {
+    if (this.closed) return;
+    const next = watchSnapshot(this.target, this.recursive);
+    for (const [name, signature] of next) {
+      const old = this.previous.get(name);
+      if (old === undefined) this.emit("change", "rename", name || nodePath.basename(this.target));
+      else if (old !== signature) this.emit("change", "change", name || nodePath.basename(this.target));
+    }
+    for (const name of this.previous.keys()) {
+      if (!next.has(name)) this.emit("change", "rename", name || nodePath.basename(this.target));
+    }
+    this.previous = next;
+  }
+
+  close(): void {
+    if (this.closed) return;
+    this.closed = true;
+    clearInterval(this.timer);
+    queueMicrotask(() => this.emit("close"));
+  }
+
+  ref(): this {
+    return this;
+  }
+
+  unref(): this {
+    return this;
+  }
+}
+
 export function installFs(): void {
   const module = fs as unknown as Record<string, unknown>;
   // Captured before the shims replace them: real fds must keep working even
@@ -737,6 +819,13 @@ export function installFs(): void {
     new SimReadStream(path, options)) as unknown as typeof fs.createReadStream;
   module.createWriteStream = ((path: PathLike, options?: WriteStreamOptions) =>
     new SimWriteStream(path, options)) as unknown as typeof fs.createWriteStream;
+  module.watch = ((filename: PathLike, options?: unknown, listener?: unknown) => {
+    const opts = (typeof options === "function" ? {} : (options ?? {})) as WatchOptions;
+    const callback = (typeof options === "function" ? options : listener) as
+      | ((eventType: string, filename: string) => void)
+      | undefined;
+    return new SimFSWatcher(pathOf(filename), Boolean(opts.recursive), callback) as unknown as fs.FSWatcher;
+  }) as unknown as typeof fs.watch;
   module.ReadStream = SimReadStream as unknown as typeof fs.ReadStream;
   module.WriteStream = SimWriteStream as unknown as typeof fs.WriteStream;
 

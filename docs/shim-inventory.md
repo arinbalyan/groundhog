@@ -15,6 +15,7 @@ source of nondeterminism if your app uses it).
 | `setTimeout` / `setInterval` / `setImmediate` + `clear*` | shimmed | host timers; immediates run as 0 ms timers |
 | `fs` sync, callback and `fs.promises` | shimmed | open/read/write/fsync/fdatasync/close/stat/fstat/lstat/readdir(+/`withFileTypes`)/mkdir/rmdir/mkdtemp/unlink/rename/readFile/writeFile/appendFile/exists/access/symlink/readlink/realpath/truncate/ftruncate/copyFile/cp/rm; readFile/writeFile/appendFile also accept an fd |
 | `fs.createReadStream` / `createWriteStream` | shimmed | own `Readable`/`Writable` over the virtual fd table; supports `fd`, `start`/`end`, `encoding`, `autoClose` |
+| `fs.watch` | shimmed | polling watcher over the virtual disk (50 ms simulated interval, `recursive` supported); reports `change`/`rename` |
 | `net` server/socket | shimmed | listen/connect/write/end/destroy/closeServer; TCP-like stream. Direct `new net.Socket({fd})` (Node stdio) stays a real socket |
 | `http` / `https` | shimmed | Node's real HTTP parser and client bridged to `SimSocket`; server `listen`/`close`/`address` are simulated. Automatic `Date` response header is suppressed for determinism. TLS is **not** modeled: `https` uses the same plaintext in-process path |
 | `dns.lookup` and `dns.promises.lookup` | shimmed | host resolves node ids and IPs; other names fail |
@@ -26,7 +27,7 @@ source of nondeterminism if your app uses it).
 | `child_process`, `worker_threads`, `cluster` | blocked | throws `GROUNDHOG_UNSUPPORTED` instead of escaping the simulation |
 | `http2`, `tls` | blocked | throws `GROUNDHOG_UNSUPPORTED` |
 | `fetch`, `undici` | blocked | throws `GROUNDHOG_UNSUPPORTED` |
-| `fs.watch`/`watchFile`, `chmod`, `chown`, `utimes`, `link`, `readv`/`writev`, `opendir`, `statfs`, `glob` | blocked | throws `GROUNDHOG_UNSUPPORTED` rather than touching the real filesystem |
+| `fs.watchFile`/`unwatchFile`, `chmod`, `chown`, `utimes`, `link`, `readv`/`writev`, `opendir`, `statfs`, `glob` | blocked | throws `GROUNDHOG_UNSUPPORTED` rather than touching the real filesystem |
 | `net` TLS | blocked | TLS throws `GROUNDHOG_UNSUPPORTED`; `https` runs plaintext inside the virtual world |
 | `SharedArrayBuffer` / `Atomics` | not shimmed | no shared-memory scheduling control |
 | `crypto` hashing/signing | not shimmed | deterministic and left as real Node |
@@ -44,8 +45,6 @@ source of nondeterminism if your app uses it).
 - **`child_process`**: needs dynamic simulated nodes, stdio bridging, exit
   codes and signals. It is blocked rather than leaking to the real OS.
 - **`http2` / `fetch`**: protocol stacks layered on the networking above.
-- **`fs.watch`**: needs change notifications from the host disk; not
-  implemented yet.
 
 ## Rules
 

@@ -146,7 +146,7 @@ itself is not modeled), `dgram` (UDP), `dns.lookup`/`resolve*`, timers, seeded
 `process.hrtime`, `process.uptime`), `console`, and `process.exit`.
 
 Blocked with `GROUNDHOG_UNSUPPORTED`: `child_process`, `worker_threads`,
-`cluster`, `http2`, TLS, `fetch`/`undici`, `fs.watch`, `chmod`/`chown`, and
+`cluster`, `http2`, TLS, `fetch`/`undici`, `fs.watchFile`, `chmod`/`chown`, and
 shared-memory concurrency. They are blocked rather than leaked to the real
 world. See [docs/shim-inventory.md](docs/shim-inventory.md) for the exact list,
 the rules, and why some APIs are architecturally hard.

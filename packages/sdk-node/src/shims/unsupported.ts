@@ -43,7 +43,6 @@ export function installUnsupported(): void {
   block(
     fs,
     [
-      "watch",
       "watchFile",
       "unwatchFile",
       "chmod",
