@@ -53,5 +53,5 @@
 
 ## 7. Integration
 
-- [ ] 7.1 Commit on `dev`, merge `dev` into `main`, push both
-- [ ] 7.2 CI green on `main` and `dev`
+- [x] 7.1 Commit on `dev`, merge `dev` into `main`, push both
+- [x] 7.2 CI green on `main` and `dev`
