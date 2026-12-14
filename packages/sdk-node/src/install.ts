@@ -5,6 +5,7 @@ import { installFetch } from "./shims/fetch";
 import { installDns } from "./shims/dns";
 import { installFs } from "./shims/fs";
 import { installHttp } from "./shims/http";
+import { installHttp2 } from "./shims/http2";
 import { installMath } from "./shims/math";
 import { installNet } from "./shims/net";
 import { installProcess } from "./shims/process";
@@ -20,6 +21,7 @@ export function install(): void {
   installDgram();
   installFetch();
   installHttp();
+  installHttp2();
   installDns();
   installFs();
   installProcess();

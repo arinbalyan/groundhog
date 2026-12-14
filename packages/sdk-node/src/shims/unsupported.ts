@@ -1,7 +1,6 @@
 import childProcess = require("node:child_process");
 import cluster = require("node:cluster");
 import fs = require("node:fs");
-import http2 = require("node:http2");
 import tls = require("node:tls");
 import workerThreads = require("node:worker_threads");
 
@@ -88,7 +87,6 @@ export function installUnsupported(): void {
     ],
     "fs.promises",
   );
-  block(http2, ["connect", "createServer"], "http2");
   block(tls, ["connect", "createServer"], "tls");
 
 }

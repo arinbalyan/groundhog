@@ -82,6 +82,26 @@ describe("conformance fixtures", () => {
   );
 
   it(
+    "runs an HTTP/2 client and server over the simulated network deterministically",
+    async () => {
+      const cwd = path.resolve("test/fixtures/http2");
+      const scenario = parseScenario({
+        name: "http2-conformance",
+        seed: 1,
+        maxTimeMs: 10_000,
+        cwd,
+        nodes: [
+          { id: "server", command: ["node", "server.js"] },
+          { id: "client", command: ["node", "client.js"] },
+        ],
+        faults: { networkLatency: { minMs: 1, maxMs: 4 } },
+      });
+      await expectDeterministic(scenario);
+    },
+    120_000,
+  );
+
+  it(
     "runs fetch against a simulated HTTP server deterministically",
     async () => {
       const cwd = path.resolve("test/fixtures/fetch");

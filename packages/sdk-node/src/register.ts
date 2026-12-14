@@ -83,9 +83,15 @@ function loop(): void {
   realSetImmediate(() => {
     scheduled = false;
     if (!hasPendingWork()) return;
-    const event = grantOf(send({ op: "gate" }));
-    dispatchEvent(event);
-    loop();
+    // Queue behind any tick/microtask work the previous dispatch produced,
+    // then block on the control channel from a fresh macrotask.
+    process.nextTick(() => {
+      realSetImmediate(() => {
+        const event = grantOf(send({ op: "gate" }));
+        dispatchEvent(event);
+        loop();
+      });
+    });
   });
 }
 

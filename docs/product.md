@@ -269,11 +269,11 @@ The preload shim virtualizes:
 | Output | `console.*` (forwarded to the trace) |
 | Process | `process.exit`; augmented `process.env` with `GROUNDHOG_*` variables |
 
-`http`/`https`, `fetch`, `dgram` (UDP) and `dns.resolve*` are also shimmed; `https` runs
+`http`/`https`/`http2`, `fetch`, `dgram` (UDP) and `dns.resolve*` are also shimmed; `https` runs
 plaintext inside the virtual world because TLS is not modeled.
 
 Blocked with `GROUNDHOG_UNSUPPORTED` (never leaked to the real world):
-`child_process`, `worker_threads`, `cluster`, `http2`, TLS,
+`child_process`, `worker_threads`, `cluster`, TLS,
 `fs.watchFile`, `chmod`/`chown`, and `SharedArrayBuffer`/`Atomics`.
 Crypto hashing and signing are deterministic and left as real Node;
 `process.nextTick`, promises and microtasks run inside the granted turn as in
