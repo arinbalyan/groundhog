@@ -82,6 +82,22 @@ describe("conformance fixtures", () => {
   );
 
   it(
+    "delivers fs.watch change events deterministically",
+    async () => {
+      const cwd = path.resolve("test/fixtures/watch");
+      const scenario = parseScenario({
+        name: "watch-conformance",
+        seed: 1,
+        maxTimeMs: 5_000,
+        cwd,
+        nodes: [{ id: "app", command: ["node", "app.js"] }],
+      });
+      await expectDeterministic(scenario);
+    },
+    120_000,
+  );
+
+  it(
     "runs fs streams, cp, rm and dirents on the virtual disk deterministically",
     async () => {
       const cwd = path.resolve("test/fixtures/fs");

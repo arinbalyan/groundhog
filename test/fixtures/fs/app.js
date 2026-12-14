@@ -1,15 +1,9 @@
 const fs = require("node:fs");
 
 function main() {
-  let watchError;
-  try {
-    fs.watch(".");
-  } catch (error) {
-    watchError = error;
-  }
-  groundhog.check("fs.watch is blocked", Boolean(watchError) && watchError.code === "GROUNDHOG_UNSUPPORTED", {
-    code: watchError && watchError.code,
-  });
+  const watcher = fs.watch(".", () => {});
+  groundhog.check("fs.watch returns a watcher", typeof watcher.close === "function");
+  watcher.close();
 
   fs.mkdirSync("work", { recursive: true });
   const payload = Buffer.concat(Array.from({ length: 100 }, (_, index) => Buffer.from(`line-${index}\n`)));
