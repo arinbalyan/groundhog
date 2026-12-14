@@ -11,7 +11,7 @@ import stream = require("node:stream");
  * compatibility without a second HTTP implementation.
  */
 
-interface SimLike {
+export interface SimLike {
   connecting: boolean;
   remoteAddress: string;
   remotePort: number;
@@ -25,7 +25,7 @@ interface SimLike {
 }
 
 /** A Duplex view of a SimSocket, which is what http.Server/ClientRequest expect. */
-class HttpSocket extends stream.Duplex {
+export class HttpSocket extends stream.Duplex {
   private readonly sim: SimLike;
 
   constructor(sim: SimLike) {

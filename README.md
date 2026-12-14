@@ -140,13 +140,13 @@ openspec            OpenSpec project context, specs and changes
 ## Supported APIs and limitations
 
 Shimmed: `fs` (including streams and promises), `net` (servers and sockets),
-`http`/`https` (Node's real parser and client over the simulated network; TLS
-itself is not modeled), `fetch`, `dgram` (UDP), `dns.lookup`/`resolve*`, timers, seeded
+`http`/`https`/`http2` (Node's real parsers and clients over the simulated
+network; TLS itself is not modeled), `fetch`, `dgram` (UDP), `dns.lookup`/`resolve*`, timers, seeded
 `Math.random`/`crypto` randomness, virtual time (`Date`, `performance`,
 `process.hrtime`, `process.uptime`), `console`, and `process.exit`.
 
 Blocked with `GROUNDHOG_UNSUPPORTED`: `child_process`, `worker_threads`,
-`cluster`, `http2`, TLS, `fs.watchFile`, `chmod`/`chown`, and
+`cluster`, TLS, `fs.watchFile`, `chmod`/`chown`, and
 shared-memory concurrency. They are blocked rather than leaked to the real
 world. See [docs/shim-inventory.md](docs/shim-inventory.md) for the exact list,
 the rules, and why some APIs are architecturally hard.

@@ -20,13 +20,14 @@ source of nondeterminism if your app uses it).
 | `http` / `https` | shimmed | Node's real HTTP parser and client bridged to `SimSocket`; server `listen`/`close`/`address` are simulated. Automatic `Date` response header is suppressed for determinism. TLS is **not** modeled: `https` uses the same plaintext in-process path |
 | `dns.lookup` and `dns.promises.lookup` | shimmed | host resolves node ids and IPs; other names fail |
 | `dns.resolve4` / `resolve6` / `resolve` (+ promises) | shimmed | `resolve4`/`resolve` map the host lookup; `resolve6` is empty; record queries fail with `ENODATA` |
+| `http2` | shimmed | Node's real HTTP/2 over `HttpSocket`; plaintext h2c only. `createSecureServer`/`https:` authorities run the same plaintext path because TLS is not modeled |
 | `fetch` | shimmed | Node `Request`/`Response`/`Headers` over the simulated `http`/`https` stack; follows redirects, honors abort signals, response body is buffered |
 | `dgram` | shimmed | UDP sockets over the simulated network: bind/send/close/address/connect and `message`/`listening`/`close` events; multicast and broadcast toggles are no-ops |
 | `console.*` | shimmed | forwarded to the host log (trace) |
 | `process.exit` | shimmed | reports `done` to the host before exiting |
 | `process.env` | augmented | `GROUNDHOG_NODE_ID`, `GROUNDHOG_SEED`, `GROUNDHOG_APP_ROOT`, `GROUNDHOG_CTL_IN/OUT/EVT` |
 | `child_process`, `worker_threads`, `cluster` | blocked | throws `GROUNDHOG_UNSUPPORTED` instead of escaping the simulation |
-| `http2`, `tls` | blocked | throws `GROUNDHOG_UNSUPPORTED` |
+| `tls` | blocked | throws `GROUNDHOG_UNSUPPORTED` |
 | `fs.watchFile`/`unwatchFile`, `chmod`, `chown`, `utimes`, `link`, `readv`/`writev`, `opendir`, `statfs`, `glob` | blocked | throws `GROUNDHOG_UNSUPPORTED` rather than touching the real filesystem |
 | `net` TLS | blocked | TLS throws `GROUNDHOG_UNSUPPORTED`; `https` runs plaintext inside the virtual world |
 | `SharedArrayBuffer` / `Atomics` | not shimmed | no shared-memory scheduling control |
@@ -44,7 +45,6 @@ source of nondeterminism if your app uses it).
   which JavaScript cannot do without cooperative hooks in every thread.
 - **`child_process`**: needs dynamic simulated nodes, stdio bridging, exit
   codes and signals. It is blocked rather than leaking to the real OS.
-- **`http2` / `fetch`**: protocol stacks layered on the networking above.
 
 ## Rules
 
