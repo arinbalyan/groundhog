@@ -270,6 +270,14 @@ export class Host implements SimEnv {
     return this.ipToNode.get(host);
   }
 
+  // Loopback names always mean "the node making the call". In a multi-node
+  // simulation there is no shared host, so 127.0.0.1 must not reach another
+  // node's server.
+  private resolveHostFor(nodeId: string, host: string): string | undefined {
+    if (host === "localhost" || host === "127.0.0.1" || host === "::1" || host === "0.0.0.0") return nodeId;
+    return this.resolveHost(host);
+  }
+
   // ------------------------------------------------------------- setup
 
   private buildNodes(): void {
@@ -509,7 +517,9 @@ export class Host implements SimEnv {
       }
       case "net.connect": {
         try {
-          const connId = this.network.connect(node.id, request.handle, request.host, request.port);
+          const target = this.resolveHostFor(node.id, request.host);
+          if (!target) throw Object.assign(new Error(`getaddrinfo ENOTFOUND ${request.host}`), { code: "ENOTFOUND" });
+          const connId = this.network.connect(node.id, request.handle, target, request.port);
           this.respondResult(node, request.id, { connId });
         } catch (error) {
           this.respondThrown(node, request.id, error);
@@ -518,7 +528,7 @@ export class Host implements SimEnv {
       }
       case "net.write": {
         try {
-          const bytes = this.network.write(request.connId, node.id, request.data);
+          const bytes = this.network.write(request.connId, request.side, request.data);
           this.respondResult(node, request.id, { bytes });
         } catch (error) {
           this.respondThrown(node, request.id, error);
@@ -526,11 +536,11 @@ export class Host implements SimEnv {
         return;
       }
       case "net.end":
-        this.network.end(request.connId, node.id);
+        this.network.end(request.connId, request.side);
         this.respondResult(node, request.id, {});
         return;
       case "net.destroy":
-        this.network.destroy(request.connId, node.id);
+        this.network.destroy(request.connId, request.side);
         this.respondResult(node, request.id, {});
         return;
       case "net.closeServer":
@@ -538,11 +548,15 @@ export class Host implements SimEnv {
         this.respondResult(node, request.id, {});
         return;
       case "dns.lookup": {
-        const target = this.resolveHost(request.hostname);
+        const target = this.resolveHostFor(node.id, request.hostname);
         if (target) {
-          this.respondResult(node, request.id, { address: this.nodeToIp.get(target), family: 4 });
-        } else if (request.hostname === "localhost") {
-          this.respondResult(node, request.id, { address: "127.0.0.1", family: 4 });
+          // Loopback keeps its conventional address; net.connect maps it back
+          // to the calling node.
+          const loopback = request.hostname === "127.0.0.1" || request.hostname === "::1" || request.hostname === "localhost" || request.hostname === "0.0.0.0";
+          this.respondResult(node, request.id, {
+            address: loopback ? request.hostname === "::1" ? "::1" : "127.0.0.1" : this.nodeToIp.get(target),
+            family: request.hostname === "::1" ? 6 : 4,
+          });
         } else {
           this.respondError(node, request.id, "ENOTFOUND", `getaddrinfo ENOTFOUND ${request.hostname}`);
         }

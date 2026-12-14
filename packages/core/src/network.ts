@@ -93,18 +93,20 @@ export class SimNetwork {
         connId: id,
         remoteNode: node,
         remotePort: port,
+        side: "server",
       });
-      this.env.deliver(node, { type: "net.connected", connId: id });
+      this.env.deliver(node, { type: "net.connected", connId: id, side: "client" });
       this.env.trace("net.accepted", target, { from: node, connId: id });
     });
     return id;
   }
 
-  write(connId: number, from: string, data: string): number {
+  write(connId: number, from: "client" | "server", data: string): number {
     const conn = this.mustConn(connId);
     if (!conn.open) throw new NetworkError("EPIPE", "connection is closed");
-    const to = conn.client === from ? conn.server : conn.client;
-    const dirKey = `${from}->${to}`;
+    const toSide = from === "client" ? "server" : "client";
+    const to = toSide === "server" ? conn.server : conn.client;
+    const dirKey = `${from}->${toSide}`;
     let dir = conn.dirs.get(dirKey);
     if (!dir) {
       dir = { nextSeq: 0, ended: false };
@@ -113,17 +115,19 @@ export class SimNetwork {
     if (dir.ended) throw new NetworkError("EPIPE", "stream has ended");
     const seq = dir.nextSeq++;
     const messageId = ++this.messageId;
-    const decision = this.env.netFault(messageId, from, to);
-    this.env.trace("net.send", from, { to, bytes: Buffer.byteLength(data), seq });
-    this.scheduleDelivery(conn, from, to, { type: "net.data", connId, data, streamSeq: seq }, decision, false);
+    const sender = from === "client" ? conn.client : conn.server;
+    const decision = this.env.netFault(messageId, sender, to);
+    this.env.trace("net.send", sender, { to, bytes: Buffer.byteLength(data), seq });
+    this.scheduleDelivery(conn, sender, to, { type: "net.data", connId, side: toSide, data, streamSeq: seq }, decision, false);
     return Buffer.byteLength(data);
   }
 
-  end(connId: number, from: string): void {
+  end(connId: number, from: "client" | "server"): void {
     const conn = this.mustConn(connId);
     if (!conn.open) return;
-    const to = conn.client === from ? conn.server : conn.client;
-    const dirKey = `${from}->${to}`;
+    const toSide = from === "client" ? "server" : "client";
+    const to = toSide === "server" ? conn.server : conn.client;
+    const dirKey = `${from}->${toSide}`;
     let dir = conn.dirs.get(dirKey);
     if (!dir) {
       dir = { nextSeq: 0, ended: false };
@@ -132,24 +136,26 @@ export class SimNetwork {
     if (dir.ended) return;
     dir.ended = true;
     const seq = dir.nextSeq++;
+    const sender = from === "client" ? conn.client : conn.server;
     this.scheduleDelivery(
       conn,
-      from,
+      sender,
       to,
-      { type: "net.end", connId, streamSeq: seq },
+      { type: "net.end", connId, side: toSide, streamSeq: seq },
       { drop: false, duplicate: false, extraDelayMs: 0 },
       false,
     );
-    this.env.trace("net.end", from, { connId });
+    this.env.trace("net.end", sender, { connId });
   }
 
-  destroy(connId: number, from: string): void {
+  destroy(connId: number, from: "client" | "server"): void {
     const conn = this.conns.get(connId);
     if (!conn || !conn.open) return;
     conn.open = false;
-    const to = conn.client === from ? conn.server : conn.client;
-    this.env.deliver(to, { type: "net.error", connId, code: "ECONNRESET", message: "connection destroyed" });
-    this.env.trace("net.destroy", from, { connId });
+    const toSide = from === "client" ? "server" : "client";
+    const to = toSide === "server" ? conn.server : conn.client;
+    this.env.deliver(to, { type: "net.error", connId, side: toSide, code: "ECONNRESET", message: "connection destroyed" });
+    this.env.trace("net.destroy", from === "client" ? conn.client : conn.server, { connId });
   }
 
   onNodeCrash(node: string): void {
@@ -160,12 +166,16 @@ export class SimNetwork {
       if (!conn.open || (conn.client !== node && conn.server !== node)) continue;
       conn.open = false;
       const peer = conn.client === node ? conn.server : conn.client;
-      this.env.deliver(peer, {
-        type: "net.error",
-        connId: conn.id,
-        code: "ECONNRESET",
-        message: `peer ${node} crashed`,
-      });
+      const sides = conn.client === conn.server ? (["client", "server"] as const) : [conn.client === node ? "server" : "client"] as const;
+      for (const side of sides) {
+        this.env.deliver(peer, {
+          type: "net.error",
+          connId: conn.id,
+          side,
+          code: "ECONNRESET",
+          message: `peer ${node} crashed`,
+        });
+      }
       this.env.trace("net.reset", peer, { connId: conn.id, peer: node });
     }
   }

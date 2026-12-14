@@ -9,11 +9,12 @@ export type OutboundEvent =
       connId: number;
       remoteNode: string;
       remotePort: number;
+      side: "server";
     }
-  | { type: "net.connected"; connId: number }
-  | { type: "net.data"; connId: number; data: string; streamSeq: number }
-  | { type: "net.end"; connId: number; streamSeq: number }
-  | { type: "net.error"; connId: number; code: string; message: string };
+  | { type: "net.connected"; connId: number; side: "client" }
+  | { type: "net.data"; connId: number; side: "client" | "server"; data: string; streamSeq: number }
+  | { type: "net.end"; connId: number; side: "client" | "server"; streamSeq: number }
+  | { type: "net.error"; connId: number; side: "client" | "server"; code: string; message: string };
 
 export interface NetFaultDecision {
   drop: boolean;

@@ -7,9 +7,26 @@ import { onEvent, release, retain } from "../state";
 type Inbound = Extract<SimEvent, { type: "net.data" | "net.end" }>;
 
 let nextHandle = 1;
-const sockets = new Map<number, SimSocket>();
+interface SocketEnds {
+  client?: SimSocket;
+  server?: SimSocket;
+}
+// Both ends of a connection can live in one process (loopback, e.g. supertest),
+// so sockets are keyed by connection *and* side.
+const sockets = new Map<number, SocketEnds>();
+
+function registerSocket(connId: number, side: "client" | "server", socket: SimSocket): void {
+  const ends = sockets.get(connId) ?? {};
+  ends[side] = socket;
+  sockets.set(connId, ends);
+}
+
+function socketFor(connId: number, side: "client" | "server"): SimSocket | undefined {
+  const ends = sockets.get(connId);
+  return ends ? ends[side] : undefined;
+}
 const servers = new Map<number, SimServer>();
-const orphanEvents = new Map<number, SimEvent[]>();
+const orphanEvents = new Map<string, SimEvent[]>();
 
 function asError(error: unknown): NodeJS.ErrnoException {
   const source = error as { code?: string; message?: string };
@@ -19,6 +36,7 @@ function asError(error: unknown): NodeJS.ErrnoException {
 class SimSocket extends EventEmitter {
   readonly handle = nextHandle++;
   connId = 0;
+  side: "client" | "server" = "client";
   connecting = false;
   destroyed = false;
   writable = true;
@@ -87,9 +105,10 @@ class SimSocket extends EventEmitter {
     return { address: "10.0.0.1", family: "IPv4", port: 0 };
   }
 
-  attach(connId: number): void {
+  attach(connId: number, side: "client" | "server"): void {
     this.connId = connId;
-    sockets.set(connId, this);
+    this.side = side;
+    registerSocket(connId, side, this);
   }
 
   connected(): void {
@@ -108,7 +127,7 @@ class SimSocket extends EventEmitter {
 
   private writeNow(data: Buffer, callback?: () => void): boolean {
     try {
-      const result = resultOf<{ bytes: number }>(send({ op: "net.write", connId: this.connId, data: data.toString("base64") }));
+      const result = resultOf<{ bytes: number }>(send({ op: "net.write", connId: this.connId, side: this.side, data: data.toString("base64") }));
       this.bytesWritten += result.bytes;
       if (callback) queueMicrotask(callback);
       return true;
@@ -137,7 +156,7 @@ class SimSocket extends EventEmitter {
     if (data !== undefined) this.write(data, encodingOrCallback as BufferEncoding, callback);
     if (this.connId !== 0 && !this.destroyed) {
       try {
-        resultOf(send({ op: "net.end", connId: this.connId }));
+        resultOf(send({ op: "net.end", connId: this.connId, side: this.side }));
       } catch (error) {
         queueMicrotask(() => this.emit("error", asError(error)));
       }
@@ -151,7 +170,7 @@ class SimSocket extends EventEmitter {
     if (this.destroyed) return this;
     if (this.connId !== 0) {
       try {
-        resultOf(send({ op: "net.destroy", connId: this.connId }));
+        resultOf(send({ op: "net.destroy", connId: this.connId, side: this.side }));
       } catch {
         // already gone
       }
@@ -294,7 +313,7 @@ function connect(...args: unknown[]): SimSocket {
   if (callback) socket.once("connect", callback);
   try {
     const result = resultOf<{ connId: number }>(send({ op: "net.connect", handle: socket.handle, host, port }));
-    socket.attach(result.connId);
+    socket.attach(result.connId, "client");
   } catch (error) {
     queueMicrotask(() => socket.fail(asError(error)));
   }
@@ -303,11 +322,11 @@ function connect(...args: unknown[]): SimSocket {
 
 function accept(event: Extract<SimEvent, { type: "net.accept" }>): void {
   const socket = new SimSocket();
-  socket.attach(event.connId);
+  socket.attach(event.connId, "server");
   socket.remoteAddress = event.remoteNode;
   socket.remotePort = event.remotePort;
-  const pending = orphanEvents.get(event.connId) ?? [];
-  orphanEvents.delete(event.connId);
+  const pending = orphanEvents.get(`${event.connId}:server`) ?? [];
+  orphanEvents.delete(`${event.connId}:server`);
   const server = servers.get(event.serverHandle);
   if (server) server.emit("connection", socket);
   for (const orphan of pending) route(orphan);
@@ -315,19 +334,20 @@ function accept(event: Extract<SimEvent, { type: "net.accept" }>): void {
 
 function route(event: SimEvent): void {
   if (event.type === "net.data" || event.type === "net.end") {
-    const socket = sockets.get(event.connId);
+    const socket = socketFor(event.connId, event.side);
     if (socket) socket.receive(event);
     else {
-      const list = orphanEvents.get(event.connId) ?? [];
+      const key = `${event.connId}:${event.side}`;
+      const list = orphanEvents.get(key) ?? [];
       list.push(event);
-      orphanEvents.set(event.connId, list);
+      orphanEvents.set(key, list);
     }
   } else if (event.type === "net.error") {
-    const socket = sockets.get(event.connId);
+    const socket = socketFor(event.connId, event.side);
     const error = Object.assign(new Error(event.message), { code: event.code });
     if (socket) socket.fail(error);
   } else if (event.type === "net.connected") {
-    sockets.get(event.connId)?.connected();
+    socketFor(event.connId, "client")?.connected();
   }
 }
 

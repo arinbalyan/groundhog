@@ -72,16 +72,24 @@ Events are stamped with `seq` and virtual `time` and are also delivered on
 fd 5. The grant carries the same object.
 
 ```ts
+type NetSide = "client" | "server";
+
 type SimEvent =
   | { type: "start" }
   | { type: "timer"; timerId: number }
-  | { type: "net.accept"; serverHandle: number; connId: number; remoteNode: string; remotePort: number }
-  | { type: "net.connected"; connId: number }
-  | { type: "net.data"; connId: number; data: string /* base64 */; streamSeq: number }
-  | { type: "net.end"; connId: number; streamSeq: number }
-  | { type: "net.error"; connId: number; code: string; message: string }
+  | { type: "net.accept"; serverHandle: number; connId: number; remoteNode: string; remotePort: number; side: "server" }
+  | { type: "net.connected"; connId: number; side: "client" }
+  | { type: "net.data"; connId: number; side: NetSide; data: string /* base64 */; streamSeq: number }
+  | { type: "net.end"; connId: number; side: NetSide; streamSeq: number }
+  | { type: "net.error"; connId: number; side: NetSide; code: string; message: string }
   | { type: "shutdown"; reason: string };
 ```
+
+`side` names the connection end the event is addressed to. It matters when
+both ends run in one process (loopback, e.g. an HTTP test client talking to a
+server it started): the SDK keeps one socket per `(connId, side)` instead of
+assuming one socket per connection. `net.write`, `net.end` and `net.destroy`
+requests carry the same `side`.
 
 Data and end events share one per-direction `streamSeq` space; the SDK buffers
 and reorders them, and drops duplicates.

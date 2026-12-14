@@ -52,7 +52,10 @@ time-based faults need the app to block on timers, network or async I/O.
   `getRandomValues` draw from a per-node seeded stream.
 - **Network**: listeners, connections and per-direction streams with sequence
   numbers; latency jitter; drops are retransmitted, partitions retry, duplicates
-  can be delivered out of order (the SDK reorders by `streamSeq`).
+  can be delivered out of order (the SDK reorders by `streamSeq`). Loopback
+  names (`localhost`, `127.0.0.1`, `::1`) resolve to the calling node, and each
+  connection end is addressed by `(connId, side)` so both ends can live in one
+  process.
 - **Disk**: per-node virtual files with a page-cache/durable split. Writes are
   visible immediately; `fsync` copies them to durable storage; a crash discards
   everything not durable and closes handles. Real files (app code, node_modules)

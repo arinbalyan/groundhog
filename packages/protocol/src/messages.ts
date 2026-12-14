@@ -1,4 +1,4 @@
-import type { SimEvent } from "./events";
+import type { NetSide, SimEvent } from "./events";
 
 export type FsCall =
   | { name: "open"; path: string; flags: string; mode?: number }
@@ -44,9 +44,9 @@ export type SdkRequest =
   | { id: number; op: "timer.clear"; timerId: number }
   | { id: number; op: "net.listen"; handle: number; port: number; host?: string }
   | { id: number; op: "net.connect"; handle: number; host: string; port: number }
-  | { id: number; op: "net.write"; connId: number; data: string }
-  | { id: number; op: "net.end"; connId: number }
-  | { id: number; op: "net.destroy"; connId: number }
+  | { id: number; op: "net.write"; connId: number; side: NetSide; data: string }
+  | { id: number; op: "net.end"; connId: number; side: NetSide }
+  | { id: number; op: "net.destroy"; connId: number; side: NetSide }
   | { id: number; op: "net.closeServer"; handle: number }
   | { id: number; op: "dns.lookup"; hostname: string }
   | { id: number; op: "fs"; call: FsCall; sync: boolean }

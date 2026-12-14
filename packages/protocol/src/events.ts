@@ -1,3 +1,6 @@
+/** Which end of a connection an event is addressed to. */
+export type NetSide = "client" | "server";
+
 /** Asynchronous events delivered from the host to the SDK over the event pipe. */
 export type SimEvent =
   | { seq: number; time: number; type: "start" }
@@ -10,9 +13,10 @@ export type SimEvent =
       connId: number;
       remoteNode: string;
       remotePort: number;
+      side: "server";
     }
-  | { seq: number; time: number; type: "net.connected"; connId: number }
-  | { seq: number; time: number; type: "net.data"; connId: number; data: string; streamSeq: number }
-  | { seq: number; time: number; type: "net.end"; connId: number; streamSeq: number }
-  | { seq: number; time: number; type: "net.error"; connId: number; code: string; message: string }
+  | { seq: number; time: number; type: "net.connected"; connId: number; side: "client" }
+  | { seq: number; time: number; type: "net.data"; connId: number; side: NetSide; data: string; streamSeq: number }
+  | { seq: number; time: number; type: "net.end"; connId: number; side: NetSide; streamSeq: number }
+  | { seq: number; time: number; type: "net.error"; connId: number; side: NetSide; code: string; message: string }
   | { seq: number; time: number; type: "shutdown"; reason: string };

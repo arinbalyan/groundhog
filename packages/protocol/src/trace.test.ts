@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { TRACE_VERSION } from "./version";
 import { TraceError, failureSignature, parseTrace } from "./trace";
 
 const header = {
   type: "header",
-  version: 1,
+  version: TRACE_VERSION,
   scenario: { name: "demo", seed: 1, maxTimeMs: 1000, maxSteps: 10, nodes: [], faults: {}, files: {} },
   seed: 1,
   faults: [],
