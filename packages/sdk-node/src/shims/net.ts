@@ -299,8 +299,9 @@ function parseConnectArgs(args: unknown[]): { port: number; host: string; callba
     else if (typeof arg === "string") host = arg;
     else if (typeof arg === "function") callback = arg as () => void;
     else if (arg && typeof arg === "object") {
-      const options = arg as { port?: number; host?: string };
+      const options = arg as { port?: number | string; host?: string };
       if (typeof options.port === "number") port = options.port;
+      else if (typeof options.port === "string" && options.port !== "") port = Number(options.port);
       if (typeof options.host === "string") host = options.host;
     }
   }
