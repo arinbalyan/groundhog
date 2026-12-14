@@ -1,0 +1,17 @@
+{
+  "name": "@groundhog/core",
+  "version": "0.1.0",
+  "description": "Groundhog simulation host: deterministic scheduler, virtual world and shrinker",
+  "license": "Apache-2.0",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p ."
+  },
+  "dependencies": {
+    "@groundhog/protocol": "0.1.0"
+  }
+}

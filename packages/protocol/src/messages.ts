@@ -1,0 +1,63 @@
+import type { SimEvent } from "./events";
+
+export type FsCall =
+  | { name: "open"; path: string; flags: string; mode?: number }
+  | { name: "read"; fd: number; length: number; position: number | null }
+  | { name: "write"; fd: number; data: string; position: number | null }
+  | { name: "fsync"; fd: number }
+  | { name: "close"; fd: number }
+  | { name: "stat"; path: string }
+  | { name: "readdir"; path: string }
+  | { name: "mkdir"; path: string; recursive: boolean }
+  | { name: "unlink"; path: string }
+  | { name: "rename"; from: string; to: string }
+  | { name: "readFile"; path: string }
+  | { name: "writeFile"; path: string; data: string }
+  | { name: "appendFile"; path: string; data: string }
+  | { name: "exists"; path: string };
+
+export interface FsStat {
+  size: number;
+  mtimeMs: number;
+  isFile: boolean;
+  isDirectory: boolean;
+}
+
+export type SdkRequest =
+  | { id: number; op: "hello"; version: number; nodeId: string; pid: number; argv: string[] }
+  | { id: number; op: "gate" }
+  | { id: number; op: "random"; count: number }
+  | { id: number; op: "randomBytes"; count: number }
+  | { id: number; op: "timer.set"; timerId: number; delayMs: number; repeat: boolean }
+  | { id: number; op: "timer.clear"; timerId: number }
+  | { id: number; op: "net.listen"; handle: number; port: number; host?: string }
+  | { id: number; op: "net.connect"; handle: number; host: string; port: number }
+  | { id: number; op: "net.write"; connId: number; data: string }
+  | { id: number; op: "net.end"; connId: number }
+  | { id: number; op: "net.destroy"; connId: number }
+  | { id: number; op: "net.closeServer"; handle: number }
+  | { id: number; op: "dns.lookup"; hostname: string }
+  | { id: number; op: "fs"; call: FsCall; sync: boolean }
+  | { id: number; op: "log"; level: "log" | "info" | "warn" | "error"; message: string }
+  | { id: number; op: "check"; name: string; ok: boolean; details?: unknown }
+  | { id: number; op: "buggify"; tag: string; probability?: number }
+  | { id: number; op: "done"; code: number };
+
+export interface HostError {
+  code: string;
+  message: string;
+}
+
+export type HostResponse =
+  | { id: number; kind: "result"; result: unknown; time: number }
+  | { id: number; kind: "error"; error: HostError; time: number }
+  | { id: number; kind: "grant"; event: SimEvent; time: number }
+  | { id: number; kind: "crash"; reason: string; time: number };
+
+export function isGrant(response: HostResponse): response is Extract<HostResponse, { kind: "grant" }> {
+  return response.kind === "grant";
+}
+
+export function isCrash(response: HostResponse): response is Extract<HostResponse, { kind: "crash" }> {
+  return response.kind === "crash";
+}

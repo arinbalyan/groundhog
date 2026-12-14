@@ -1,0 +1,20 @@
+import { installConsole } from "./shims/console";
+import { installCrypto } from "./shims/crypto";
+import { installDns } from "./shims/dns";
+import { installFs } from "./shims/fs";
+import { installMath } from "./shims/math";
+import { installNet } from "./shims/net";
+import { installProcess } from "./shims/process";
+import { installTimers } from "./shims/timers";
+
+/** Replace every nondeterministic source with a channel to the simulation host. */
+export function install(): void {
+  installMath();
+  installCrypto();
+  installTimers();
+  installNet();
+  installDns();
+  installFs();
+  installProcess();
+  installConsole();
+}
