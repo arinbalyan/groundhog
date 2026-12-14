@@ -1,0 +1,27 @@
+{
+  "name": "groundhog",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Deterministic simulation testing for Node.js applications",
+  "license": "Apache-2.0",
+  "workspaces": [
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p packages/protocol && tsc -p packages/core && tsc -p packages/sdk-node && tsc -p packages/viewer && tsc -p packages/cli",
+    "typecheck": "npm run build",
+    "lint": "npm run build",
+    "test": "vitest run packages",
+    "test:e2e": "npm run build && vitest run test/e2e",
+    "e2e": "npm run test:e2e",
+    "clean": "rm -rf packages/*/dist .groundhog"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.0",
+    "vitest": "^2.1.0"
+  }
+}
