@@ -1,0 +1,39 @@
+{
+  "name": "kv-store-passing",
+  "description": "The same kv-store app with faults disabled and a bounded workload. It must pass.",
+  "seed": 1,
+  "maxTimeMs": 10000,
+  "maxSteps": 100000,
+  "cwd": ".",
+  "nodes": [
+    {
+      "id": "server",
+      "count": 1,
+      "command": ["node", "server.js"],
+      "env": { "KV_PORT": "4000", "KV_LOG": "data.log", "KV_EXIT_ON_CLOSE": "1" },
+      "restart": true
+    },
+    {
+      "id": "client",
+      "count": 1,
+      "command": ["node", "client.js"],
+      "env": { "KV_HOST": "server", "KV_PORT": "4000", "KV_JOURNAL": "client-journal.log", "KV_OPS": "20" },
+      "restart": true
+    }
+  ],
+  "faults": {
+    "buggify": 0,
+    "crash": 0,
+    "crashEveryMs": 400,
+    "restartDelayMs": 150,
+    "networkDrop": 0,
+    "networkDuplicate": 0,
+    "networkExtraDelayMs": 0,
+    "partition": 0,
+    "partitionEveryMs": 2000,
+    "diskError": 0,
+    "diskLatency": { "readMs": 1, "writeMs": 2, "fsyncMs": 5 },
+    "networkLatency": { "minMs": 1, "maxMs": 6 }
+  },
+  "files": {}
+}
