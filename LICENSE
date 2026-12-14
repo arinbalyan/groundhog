@@ -1,0 +1,107 @@
+# Groundhog Community License, Version 1.0
+
+Copyright (c) 2026 Groundhog contributors
+
+This license applies to the Groundhog project, including its source code,
+documentation and other materials distributed with it (the "Work"). The
+canonical project is published at https://github.com/arinbalyan/groundhog.
+
+This is a source-available license. It is **not** an OSI-approved open-source
+license. This text is **not legal advice**; if you need to rely on it, consult a
+qualified lawyer.
+
+## 1. Definitions
+
+- **"You"** means the individual or legal entity exercising rights under this
+  license.
+- **"Work"** means the software, documentation and other materials made
+  available by the Groundhog contributors under this license.
+- **"Modified Work"** means the Work, or any part of it, changed, adapted or
+  combined with other material.
+- **"Commercial Use"** means use of the Work in connection with a business
+  activity, including use in a product or service offered to third parties,
+  paid consulting, or internal use by a for-profit organization.
+- **"Hosted Service"** means making the functionality of the Work, or a
+  service substantially based on it, available to third parties over a network.
+
+## 2. Grant of rights
+
+Subject to the conditions below, the Groundhog contributors grant You a
+worldwide, royalty-free, non-exclusive, non-transferable license to:
+
+1. use, reproduce, modify and create Modified Works of the Work;
+2. distribute the Work and Modified Works, in source or compiled form.
+
+Personal and non-commercial use, modification and distribution are permitted.
+Companies and other organizations may use the Work internally, including for
+Commercial Use, subject to the attribution requirements in Section 3.
+
+## 3. Attribution and citation
+
+Any public or commercial use of the Work or a Modified Work must give clear
+credit to Groundhog and cite it. Attribution must include, as applicable:
+
+- the project name **Groundhog**;
+- the project URL **https://github.com/arinbalyan/groundhog**;
+- the version used, when known.
+
+Attribution must appear in documentation, publications, articles, talks and
+product notices (for example a "Built with Groundhog" notice or an
+acknowledgements section), in a form reasonable for the medium. Do not remove
+or obscure copyright, license or attribution notices in the Work.
+
+## 4. Redistribution
+
+If You distribute the Work or a Modified Work, You must:
+
+1. include a copy of this LICENSE and the NOTICE file with the distribution;
+2. retain all copyright, license and attribution notices;
+3. state clearly if You changed the Work;
+4. not represent the Modified Work as the official Groundhog project or as
+   endorsed by the Groundhog contributors.
+
+## 5. No resale or hosted service without a commercial license
+
+You may not sell, resell, rent, lease or sublicense the Work itself, or offer
+the Work or a substantially similar substitute for it as a Hosted Service,
+without a separate written commercial license from the copyright holders.
+Using Groundhog to test Your own applications is not restricted by this
+section.
+
+## 6. Trademarks
+
+This license does not grant permission to use the trade names, trademarks or
+logos of the Groundhog project, except as required for accurate attribution or
+for describing the origin of the Work.
+
+## 7. Termination
+
+This license terminates automatically if You breach its terms and do not cure
+the breach within 30 days of becoming aware of it. On termination You must
+stop using and distributing the Work, but terms that by their nature survive
+(such as Sections 3, 5, 6, 8, 9 and 10) continue to apply to past distributions.
+
+## 8. No warranty
+
+THE WORK IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, TITLE AND NON-INFRINGEMENT. NO ONE GUARANTEES
+THAT THE WORK WILL BE ERROR-FREE, SECURE, OR FIT FOR ANY PARTICULAR PURPOSE.
+YOU USE THE WORK AT YOUR OWN RISK.
+
+## 9. Limitation of liability
+
+IN NO EVENT SHALL THE COPYRIGHT HOLDERS OR CONTRIBUTORS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE WORK OR THE USE OR
+OTHER DEALINGS IN THE WORK. THIS INCLUDES, WITHOUT LIMITATION, DIRECT,
+INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY OR CONSEQUENTIAL DAMAGES, LOSS OF
+PROFITS, LOSS OF DATA, OR BUSINESS INTERRUPTION, EVEN IF ADVISED OF THE
+POSSIBILITY OF SUCH DAMAGES.
+
+## 10. Miscellaneous
+
+If any provision of this license is held unenforceable, the remaining
+provisions remain in effect. This license is the entire agreement concerning
+the Work, unless superseded by a separate written agreement. Nothing in this
+license grants rights beyond those expressly stated.
