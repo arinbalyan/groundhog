@@ -91,9 +91,4 @@ export function installUnsupported(): void {
   block(http2, ["connect", "createServer"], "http2");
   block(tls, ["connect", "createServer"], "tls");
 
-  if (typeof globalThis.fetch === "function") {
-    globalThis.fetch = (async () => {
-      throw new UnsupportedApiError("fetch");
-    }) as typeof fetch;
-  }
 }

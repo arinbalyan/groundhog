@@ -1,6 +1,7 @@
 import { installConsole } from "./shims/console";
 import { installCrypto } from "./shims/crypto";
 import { installDgram } from "./shims/dgram";
+import { installFetch } from "./shims/fetch";
 import { installDns } from "./shims/dns";
 import { installFs } from "./shims/fs";
 import { installHttp } from "./shims/http";
@@ -17,6 +18,7 @@ export function install(): void {
   installTimers();
   installNet();
   installDgram();
+  installFetch();
   installHttp();
   installDns();
   installFs();
