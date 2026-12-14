@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Deterministic simulation testing for Node.js applications",
-  "license": "Apache-2.0",
+  "license": "SEE LICENSE IN LICENSE",
   "workspaces": [
     "packages/*"
   ],
