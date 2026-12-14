@@ -14,7 +14,7 @@ authors:
   - name: Groundhog contributors
 license:
   - type: other
-    url: "https://github.com/arinbalyan/groundhog/blob/dev/LICENSE"
+    url: "https://github.com/arinbalyan/groundhog/blob/main/LICENSE"
 repository-code: "https://github.com/arinbalyan/groundhog"
 version: "0.1.0"
 date-released: "2026-12-14"
