@@ -65,7 +65,7 @@ interface TimerState {
   generation: number;
 }
 
-type NodeStatus = "starting" | "running" | "ready" | "blocked" | "exited" | "done";
+type NodeStatus = "starting" | "running" | "ready" | "blocked" | "exiting" | "exited" | "done";
 
 interface NodeRuntime {
   id: string;
@@ -95,9 +95,12 @@ interface NodeRuntime {
 
 interface ChildRun {
   parent: NodeRuntime;
-  requestId: number;
+  requestId?: number;
   stdout: string;
   stderr: string;
+  async?: boolean;
+  handle?: number;
+  ipc?: boolean;
 }
 
 const MAX_IO = 16 * 1024 * 1024;
@@ -112,6 +115,7 @@ export class Host implements SimEnv {
   private readonly heap = new BinaryHeap<ScheduledEvent>((a, b) => (a.time !== b.time ? a.time - b.time : a.seq - b.seq));
   private readonly nodes = new Map<string, NodeRuntime>();
   private readonly childRuns = new Map<string, ChildRun>();
+  private readonly childByHandle = new Map<string, string>();
   private childSeq = 0;
   private readonly network: SimNetwork;
   private readonly rootRng: Prng;
@@ -364,7 +368,7 @@ export class Host implements SimEnv {
     );
     let file = command[0];
     let args = command.slice(1);
-    if (file === "node" || file === "nodejs") {
+    if (file === "node" || file === "nodejs" || file === process.execPath) {
       file = process.execPath;
       args = ["--require", this.options.sdkRegisterPath, ...args];
     }
@@ -416,7 +420,13 @@ export class Host implements SimEnv {
         if (node.generation === generation) this.onOutput(node, chunk, true);
       });
     }
-    proc.on("close", (code, signal) => this.onExit(node, generation, code, signal));
+    proc.on("exit", (code, signal) => {
+      if (process.env.GROUNDHOG_DEBUG) console.error("PROC EXIT", node.id, code, signal);
+    });
+    proc.on("close", (code, signal) => {
+      if (process.env.GROUNDHOG_DEBUG) console.error("PROC CLOSE", node.id, code, signal);
+      this.onExit(node, generation, code, signal);
+    });
     proc.on("error", (error) => {
       this.recordFailure({ kind: "internal", message: `spawn failed for ${node.id}: ${error.message}`, node: node.id });
     });
@@ -583,6 +593,72 @@ export class Host implements SimEnv {
       case "child.run":
         this.handleChildRun(node, request);
         return;
+      case "child.spawn":
+        this.handleChildSpawn(node, request);
+        return;
+      case "child.write":
+      case "child.end": {
+        const childId = this.childByHandle.get(`${node.id}:${request.handle}`);
+        const child = childId ? this.nodes.get(childId) : undefined;
+        if (!child) {
+          this.respondError(node, request.id, "ESRCH", `no child process for handle ${request.handle}`);
+          return;
+        }
+        if (request.op === "child.write") this.deliver(child.id, { type: "child.stdin", handle: request.handle, data: request.data });
+        if (request.op === "child.end") this.deliver(child.id, { type: "child.stdinEnd", handle: request.handle });
+        this.respondResult(node, request.id, {});
+        return;
+      }
+      case "child.send": {
+        // IPC is bidirectional: a child sends to its parent, a parent to its child.
+        const run = this.childRuns.get(node.id);
+        if (run && run.async && run.handle !== undefined) {
+          this.deliver(run.parent.id, { type: "child.message", handle: run.handle, message: request.message });
+          this.respondResult(node, request.id, {});
+          return;
+        }
+        const childId = this.childByHandle.get(`${node.id}:${request.handle}`);
+        const child = childId ? this.nodes.get(childId) : undefined;
+        if (!child) {
+          this.respondError(node, request.id, "ESRCH", `no child process for handle ${request.handle}`);
+          return;
+        }
+        this.deliver(child.id, { type: "child.message", handle: request.handle, message: request.message });
+        this.respondResult(node, request.id, {});
+        return;
+      }
+      case "child.kill": {
+        const childId = this.childByHandle.get(`${node.id}:${request.handle}`);
+        const child = childId ? this.nodes.get(childId) : undefined;
+        if (!child || !child.proc) {
+          this.respondError(node, request.id, "ESRCH", `no child process for handle ${request.handle}`);
+          return;
+        }
+        // Keep virtual time from racing ahead while the OS process dies:
+        // the exit is a real-time event, so the node must stay unsettled.
+        child.status = "exiting";
+        child.gateRequest = null;
+        child.pendingRequest = null;
+        if (this.runningNode === child) this.runningNode = null;
+        child.proc.kill(request.signal as NodeJS.Signals);
+        this.respondResult(node, request.id, {});
+        return;
+      }
+      case "child.stdout":
+      case "child.stderr": {
+        const run = this.childRuns.get(node.id);
+        if (!run || !run.async || run.handle === undefined) {
+          this.respondResult(node, request.id, {});
+          return;
+        }
+        this.deliver(run.parent.id, {
+          type: request.op === "child.stdout" ? "child.stdout" : "child.stderr",
+          handle: run.handle,
+          data: request.data,
+        });
+        this.respondResult(node, request.id, {});
+        return;
+      }
       case "udp.bind": {
         const port = request.port === 0 ? this.nextEphemeralPort++ : request.port;
         try {
@@ -614,7 +690,14 @@ export class Host implements SimEnv {
         const run = this.childRuns.get(node.id);
         if (run) {
           this.trace("child.log", node.id, { level: request.level, message: request.message });
-          if (request.level === "error" || request.level === "warn") run.stderr += `${request.message}\n`;
+          if (run.async && run.handle !== undefined) {
+            const isError = request.level === "error" || request.level === "warn";
+            this.deliver(run.parent.id, {
+              type: isError ? "child.stderr" : "child.stdout",
+              handle: run.handle,
+              data: Buffer.from(`${request.message}\n`).toString("base64"),
+            });
+          } else if (request.level === "error" || request.level === "warn") run.stderr += `${request.message}\n`;
           else run.stdout += `${request.message}\n`;
         } else {
           this.trace("app.log", node.id, { level: request.level, message: request.message });
@@ -680,6 +763,65 @@ export class Host implements SimEnv {
   }
 
   // ------------------------------------------------------------- filesystem
+
+  private handleChildSpawn(parent: NodeRuntime, request: Extract<SdkRequest, { op: "child.spawn" }>): void {
+    const executable = request.command[0];
+    if (executable !== "node" && executable !== "nodejs" && executable !== process.execPath) {
+      this.respondError(
+        parent,
+        request.id,
+        "GROUNDHOG_UNSUPPORTED",
+        `child_process cannot run ${executable}: only Node commands are simulated`,
+      );
+      return;
+    }
+    const id = `${parent.id}:child:${++this.childSeq}`;
+    const index = this.nodes.size;
+    const ip = `10.1.${Math.floor(index / 250)}.${(index % 250) + 1}`;
+    this.nodeToIp.set(id, ip);
+    this.ipToNode.set(ip, id);
+    const spec: Scenario["nodes"][number] = {
+      id,
+      count: 1,
+      command: request.command,
+      env: {
+        ...(request.env ?? {}),
+        GROUNDHOG_CHILD_HANDLE: String(request.handle),
+        ...(request.ipc ? { GROUNDHOG_CHILD_IPC: "1" } : {}),
+      },
+      restart: false,
+      files: {},
+    };
+    const child: NodeRuntime = {
+      id,
+      index,
+      spec,
+      priority: index,
+      disk: parent.disk,
+      proc: null,
+      generation: 0,
+      status: "starting",
+      ctlBuffer: "",
+      outBuffer: "",
+      errBuffer: "",
+      pendingRequest: null,
+      gateRequest: null,
+      eventQueue: [],
+      timers: new Map(),
+      crashPending: false,
+      restartPending: false,
+      expectedExit: false,
+      helloReceived: false,
+      appRng: this.rootRng.fork(`app:${id}`),
+      buggifyCounters: new Map(),
+      stdin: false,
+    };
+    this.nodes.set(id, child);
+    this.childRuns.set(id, { parent, stdout: "", stderr: "", async: true, handle: request.handle, ipc: request.ipc });
+    this.childByHandle.set(`${parent.id}:${request.handle}`, id);
+    this.spawnProcess(child, request.cwd ? nodePath.resolve(this.cwd, request.cwd) : this.cwd);
+    this.respondResult(parent, request.id, { pid: 10000 + this.childSeq, handle: request.handle, nodeId: id });
+  }
 
   private handleChildRun(parent: NodeRuntime, request: Extract<SdkRequest, { op: "child.run" }>): void {
     const executable = request.command[0];
@@ -1059,12 +1201,32 @@ export class Host implements SimEnv {
       this.nodeToIp.delete(node.id);
       for (const [ip, id] of this.ipToNode) if (id === node.id) this.ipToNode.delete(ip);
       this.trace("node.exit", node.id, { code, signal, expected: true });
-      run.parent.pendingRequest = null;
-      // The parent resumes inside the event that requested the child, so it is
-      // the running process again until its next gate request.
-      run.parent.status = "running";
-      this.runningNode = run.parent;
-      this.respondResult(run.parent, run.requestId, { status: code, signal, stdout: run.stdout, stderr: run.stderr });
+      if (this.runningNode === node) this.runningNode = null;
+      if (run.async && run.handle !== undefined) {
+        this.childByHandle.delete(`${run.parent.id}:${run.handle}`);
+        if (run.stdout) {
+          this.deliver(run.parent.id, {
+            type: "child.stdout",
+            handle: run.handle,
+            data: Buffer.from(run.stdout).toString("base64"),
+          });
+        }
+        if (run.stderr) {
+          this.deliver(run.parent.id, {
+            type: "child.stderr",
+            handle: run.handle,
+            data: Buffer.from(run.stderr).toString("base64"),
+          });
+        }
+        this.deliver(run.parent.id, { type: "child.exit", handle: run.handle, code, signal });
+      } else {
+        run.parent.pendingRequest = null;
+        // The parent resumes inside the event that requested the child, so it is
+        // the running process again until its next gate request.
+        run.parent.status = "running";
+        this.runningNode = run.parent;
+        this.respondResult(run.parent, run.requestId!, { status: code, signal, stdout: run.stdout, stderr: run.stderr });
+      }
       this.pump();
       return;
     }
@@ -1128,7 +1290,12 @@ export class Host implements SimEnv {
       const settled = [...this.nodes.values()]
         .filter((node) => this.isLive(node))
         .every((node) => node.gateRequest !== null || node.pendingRequest !== null);
-      if (!settled) return;
+      if (!settled) {
+        if (process.env.GROUNDHOG_DEBUG) {
+          console.error("UNSETTLED", [...this.nodes.values()].map((n) => `${n.id}:${n.status}:gate=${n.gateRequest !== null}:pending=${n.pendingRequest !== null}`).join(" "));
+        }
+        return;
+      }
       const ready = [...this.nodes.values()]
         .filter((node) => node.gateRequest && node.eventQueue.length > 0)
         .sort((a, b) => a.priority - b.priority);

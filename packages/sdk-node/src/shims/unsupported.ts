@@ -32,11 +32,6 @@ function block(target: object, names: string[], prefix: string): void {
  * control and runs can hang or become nondeterministic.
  */
 export function installUnsupported(): void {
-  block(
-    childProcess,
-    ["spawn", "exec", "execFile", "fork"],
-    "child_process",
-  );
   block(workerThreads, ["Worker"], "worker_threads");
   block(cluster, ["fork", "setupPrimary", "setupMaster"], "cluster");
   block(

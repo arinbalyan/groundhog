@@ -22,12 +22,12 @@ source of nondeterminism if your app uses it).
 | `dns.resolve4` / `resolve6` / `resolve` (+ promises) | shimmed | `resolve4`/`resolve` map the host lookup; `resolve6` is empty; record queries fail with `ENODATA` |
 | `http2` | shimmed | Node's real HTTP/2 over `HttpSocket`; plaintext h2c only. `createSecureServer`/`https:` authorities run the same plaintext path because TLS is not modeled |
 | `fetch` | shimmed | Node `Request`/`Response`/`Headers` over the simulated `http`/`https` stack; follows redirects, honors abort signals, response body is buffered |
-| `child_process` | partial | `spawnSync`, `execSync` and `execFileSync` run a simulated child Node process (same virtual world, shared disk, captured stdio). `spawn`, `exec`, `execFile` and `fork` are blocked |
+| `child_process` | shimmed | `spawn`, `exec`, `execFile` and `fork` start simulated child nodes; stdio and IPC are host events, and the child's `process.stdout`/`stderr`/`stdin`/`send` route over its control channel. `spawnSync`, `execSync` and `execFileSync` run a child to completion. Only Node executables are simulated; shell operators are rejected |
 | `dgram` | shimmed | UDP sockets over the simulated network: bind/send/close/address/connect and `message`/`listening`/`close` events; multicast and broadcast toggles are no-ops |
 | `console.*` | shimmed | forwarded to the host log (trace) |
 | `process.exit` | shimmed | reports `done` to the host before exiting |
 | `process.env` | augmented | `GROUNDHOG_NODE_ID`, `GROUNDHOG_SEED`, `GROUNDHOG_APP_ROOT`, `GROUNDHOG_CTL_IN/OUT/EVT` |
-| `child_process`, `worker_threads`, `cluster` | blocked | throws `GROUNDHOG_UNSUPPORTED` instead of escaping the simulation |
+| `worker_threads`, `cluster` | blocked | throws `GROUNDHOG_UNSUPPORTED` instead of escaping the simulation |
 | `tls` | blocked | throws `GROUNDHOG_UNSUPPORTED` |
 | `fs.watchFile`/`unwatchFile`, `chmod`, `chown`, `utimes`, `link`, `readv`/`writev`, `opendir`, `statfs`, `glob` | blocked | throws `GROUNDHOG_UNSUPPORTED` rather than touching the real filesystem |
 | `net` TLS | blocked | TLS throws `GROUNDHOG_UNSUPPORTED`; `https` runs plaintext inside the virtual world |
@@ -44,8 +44,9 @@ source of nondeterminism if your app uses it).
 - **`worker_threads` / `cluster`**: real threads run concurrently. Making them
   deterministic would require pausing every thread outside its granted turn,
   which JavaScript cannot do without cooperative hooks in every thread.
-- **`child_process`**: needs dynamic simulated nodes, stdio bridging, exit
-  codes and signals. It is blocked rather than leaking to the real OS.
+- **`child_process`**: only Node executables are simulated, as dynamic nodes
+  in the same virtual world. Non-Node binaries and shell operators are
+  rejected with `GROUNDHOG_UNSUPPORTED` rather than leaking to the real OS.
 
 ## Rules
 

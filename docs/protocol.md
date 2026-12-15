@@ -48,7 +48,9 @@ from fd 3. Each request has a unique numeric `id`; responses echo it.
 Requests (`SdkRequest`): `hello`, `gate`, `random`, `randomBytes`,
 `timer.set`, `timer.clear`, `net.listen`, `net.connect`, `net.write`,
 `net.end`, `net.destroy`, `net.closeServer`, `dns.lookup`, `udp.bind`,
-`udp.send`, `udp.close`, `fs`, `log`, `check`, `buggify`, `done`.
+`udp.send`, `udp.close`, `child.run`, `child.spawn`, `child.write`,
+`child.end`, `child.kill`, `child.send`, `child.stdout`, `child.stderr`,
+`fs`, `log`, `check`, `buggify`, `done`.
 
 Responses (`HostResponse`):
 
@@ -83,6 +85,12 @@ type SimEvent =
   | { type: "net.end"; connId: number; side: NetSide; streamSeq: number }
   | { type: "net.error"; connId: number; side: NetSide; code: string; message: string }
   | { type: "udp.message"; handle: number; remoteNode: string; remotePort: number; data: string /* base64 */ }
+  | { type: "child.stdout"; handle: number; data: string /* base64 */ }
+  | { type: "child.stderr"; handle: number; data: string /* base64 */ }
+  | { type: "child.exit"; handle: number; code: number | null; signal: string | null }
+  | { type: "child.message"; handle: number; message: unknown }
+  | { type: "child.stdin"; handle: number; data: string /* base64 */ }
+  | { type: "child.stdinEnd"; handle: number }
   | { type: "shutdown"; reason: string };
 ```
 
@@ -94,6 +102,15 @@ requests carry the same `side`.
 
 Data and end events share one per-direction `streamSeq` space; the SDK buffers
 and reorders them, and drops duplicates.
+
+Asynchronous child processes are simulated nodes. `child.spawn` starts one and
+returns `{ pid, handle, nodeId }`; stdio and IPC travel as events in both
+directions (`child.stdin`/`child.stdinEnd`/`child.message` to the child,
+`child.stdout`/`child.stderr`/`child.message` to the parent) and `child.exit`
+is delivered after the process exits. Only Node executables are simulated.
+The child's own `process.stdout`, `process.stderr`, `process.stdin` and
+`process.send` are routed over the same channel, so chunk boundaries are
+deterministic.
 
 `udp.bind` returns the bound `port` (0 asks the host for an ephemeral one),
 `udp.send` returns the payload `bytes`, and `udp.close` frees the binding.

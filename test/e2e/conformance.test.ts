@@ -154,6 +154,23 @@ describe("conformance fixtures", () => {
   );
 
   it(
+    "runs asynchronous child processes, stdio and IPC deterministically",
+    async () => {
+      const cwd = path.resolve("test/fixtures/child-async");
+      const scenario = parseScenario({
+        name: "child-async-conformance",
+        seed: 1,
+        maxTimeMs: 5_000,
+        cwd,
+        nodes: [{ id: "app", command: ["node", "parent.js"] }],
+        faults: { crash: 0, partition: 0, networkDrop: 0, networkDuplicate: 0, buggify: 0 },
+      });
+      await expectDeterministic(scenario);
+    },
+    120_000,
+  );
+
+  it(
     "runs fs streams, cp, rm and dirents on the virtual disk deterministically",
     async () => {
       const cwd = path.resolve("test/fixtures/fs");
