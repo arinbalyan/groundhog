@@ -899,6 +899,7 @@ export class Host implements SimEnv {
       this.respondFs(node, request);
       this.pump();
     });
+    this.pump();
   }
 
   private respondFs(node: NodeRuntime, request: Extract<SdkRequest, { op: "fs" }>): void {
