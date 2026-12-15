@@ -32,13 +32,20 @@ the remaining surfaces matter and the specs for the required behavior.
 
 A worker thread is not a new OS process: it shares the node's disk, network
 identity and control channel. The host tracks `(nodeId, threadId)` and grants
-turns per thread. The SDK coordinates threads through a `SharedArrayBuffer`:
-a thread blocks in `Atomics.wait` until its turn is granted, and notifies the
-next thread when it yields. Request ids stay per thread and every request
-carries its thread id, so the host can attribute responses.
+turns per thread. Request ids stay per thread and every request carries its
+thread id, so the host can attribute responses.
+
+The main thread is the process's sole control-channel reader (a multiplexer):
+worker requests are written to fd 4 under a `SharedArrayBuffer`/`Atomics`
+mutex, and the main thread reads fd 3, routing responses and grants to the
+owning thread's mailbox with `Atomics.notify`. A worker blocks in
+`Atomics.wait` on its mailbox whenever it has no turn or no response yet. The
+host only requests a new gate when every live thread is waiting, so at most
+one thread of application code runs at a time.
 
 Alternatives considered: spawning a separate process per worker (wrong
-semantics - workers share memory), or letting threads run concurrently and
+semantics - workers share memory), letting each thread read the control
+channel itself (races on the pipe), or letting threads run concurrently and
 only ordering trace events (nondeterministic application behavior).
 
 ### Asynchronous children reuse dynamic nodes
