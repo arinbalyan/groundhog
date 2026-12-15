@@ -39,12 +39,6 @@ export function installUnsupported(): void {
     [
       "watchFile",
       "unwatchFile",
-      "chmod",
-      "chown",
-      "fchmod",
-      "fchown",
-      "lchmod",
-      "lchown",
       "utimes",
       "futimes",
       "lutimes",
@@ -67,10 +61,6 @@ export function installUnsupported(): void {
     fs.promises,
     [
       "watch",
-      "chmod",
-      "chown",
-      "lchmod",
-      "lchown",
       "utimes",
       "lutimes",
       "link",

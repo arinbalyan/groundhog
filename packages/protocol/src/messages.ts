@@ -33,6 +33,9 @@ export interface FsStat {
   isSymbolicLink: boolean;
   /** Stable, path-derived inode number (real values never enter the trace). */
   ino: number;
+  /** Simulated ownership: always the same ids so traces do not depend on the machine. */
+  uid: number;
+  gid: number;
 }
 
 export type SdkRequest =

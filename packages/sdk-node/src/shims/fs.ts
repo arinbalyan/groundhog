@@ -60,6 +60,8 @@ class Stats {
   readonly ctime: Date;
   readonly birthtime: Date;
   readonly mode: number;
+  readonly uid: number;
+  readonly gid: number;
   private readonly stat: FsStat;
 
   constructor(stat: FsStat) {
@@ -72,6 +74,8 @@ class Stats {
     this.ctime = this.mtime;
     this.birthtime = this.mtime;
     this.mode = stat.isSymbolicLink ? 0o120777 : stat.isDirectory ? 0o40755 : 0o100644;
+    this.uid = stat.uid;
+    this.gid = stat.gid;
   }
 
   isFile(): boolean {
@@ -692,6 +696,21 @@ export function installFs(): void {
     later(() => rpc({ name: "ftruncate", fd, length: Number(size) }, false), cb);
   }) as unknown as typeof fs.ftruncate;
 
+  // Ownership and permission bits are not modeled on the virtual disk: every
+  // file belongs to the simulated user, so these calls are accepted no-ops.
+  module.chown = ((_path: PathLike, _uid: number, _gid: number, callback: () => void) => queueMicrotask(callback)) as unknown as typeof fs.chown;
+  module.chownSync = (() => undefined) as unknown as typeof fs.chownSync;
+  module.lchown = ((_path: PathLike, _uid: number, _gid: number, callback: () => void) => queueMicrotask(callback)) as unknown as typeof fs.lchown;
+  module.lchownSync = (() => undefined) as unknown as typeof fs.lchownSync;
+  module.fchown = ((fd: number, _uid: number, _gid: number, callback: () => void) => queueMicrotask(callback)) as unknown as typeof fs.fchown;
+  module.fchownSync = (() => undefined) as unknown as typeof fs.fchownSync;
+  module.chmod = ((_path: PathLike, _mode: number, callback: () => void) => queueMicrotask(callback)) as unknown as typeof fs.chmod;
+  module.chmodSync = (() => undefined) as unknown as typeof fs.chmodSync;
+  module.lchmod = ((_path: PathLike, _mode: number, callback: () => void) => queueMicrotask(callback)) as unknown as typeof fs.lchmod;
+  module.lchmodSync = (() => undefined) as unknown as typeof fs.lchmodSync;
+  module.fchmod = ((fd: number, _mode: number, callback: () => void) => queueMicrotask(callback)) as unknown as typeof fs.fchmod;
+  module.fchmodSync = (() => undefined) as unknown as typeof fs.fchmodSync;
+
   module.fstatSync = ((fd: number) =>
     fd < RESERVED_FDS ? realFstatSync(fd) : new Stats(rpc<FsStat>({ name: "fstat", fd }, true))) as unknown as typeof fs.fstatSync;
   module.fstat = ((fd: number, callback: Callback<Stats>) => {
@@ -843,6 +862,9 @@ export function installFs(): void {
     promises.writeFile = wrap<void>(module.writeFile as never);
     promises.appendFile = wrap<void>(module.appendFile as never);
     promises.open = wrap<number>(module.open as never);
+    promises.chown = (async () => undefined) as unknown as typeof promises.chown;
+    promises.chmod = (async () => undefined) as unknown as typeof promises.chmod;
+    promises.lchown = (async () => undefined) as unknown as typeof promises.lchown;
     promises.stat = wrap<Stats>(module.stat as never);
     promises.lstat = wrap<Stats>(module.lstat as never);
     promises.symlink = wrap<void>(module.symlink as never);
