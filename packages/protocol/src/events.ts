@@ -28,4 +28,10 @@ export type SimEvent =
       remotePort: number;
       data: string;
     }
+  | { seq: number; time: number; type: "child.stdout"; handle: number; data: string }
+  | { seq: number; time: number; type: "child.stderr"; handle: number; data: string }
+  | { seq: number; time: number; type: "child.exit"; handle: number; code: number | null; signal: string | null }
+  | { seq: number; time: number; type: "child.message"; handle: number; message: unknown }
+  | { seq: number; time: number; type: "child.stdin"; handle: number; data: string }
+  | { seq: number; time: number; type: "child.stdinEnd"; handle: number }
   | { seq: number; time: number; type: "shutdown"; reason: string };

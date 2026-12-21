@@ -1,6 +1,6 @@
 import { EventEmitter } from "node:events";
 import net = require("node:net");
-import type { SimEvent } from "@groundhog/protocol";
+import type { SimEvent } from "@arinbalyan/groundhog-protocol";
 import { resultOf, send } from "../channel";
 import { onEvent, release, retain } from "../state";
 

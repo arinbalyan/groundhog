@@ -1,6 +1,6 @@
 import * as realFs from "node:fs";
 import * as nodePath from "node:path";
-import type { FsStat } from "@groundhog/protocol";
+import type { FsStat } from "@arinbalyan/groundhog-protocol";
 import { fnv1a } from "./prng";
 
 export class DiskError extends Error {
@@ -238,10 +238,21 @@ export class VirtualDisk {
         isDirectory: false,
         isSymbolicLink: false,
         ino: this.inoFor(key),
+        uid: 0,
+        gid: 0,
       };
     }
     if (this.dirs.has(key)) {
-      return { size: 0, mtimeMs: now, isFile: false, isDirectory: true, isSymbolicLink: false, ino: this.inoFor(key) };
+      return {
+        size: 0,
+        mtimeMs: now,
+        isFile: false,
+        isDirectory: true,
+        isSymbolicLink: false,
+        ino: this.inoFor(key),
+        uid: 0,
+        gid: 0,
+      };
     }
     const stats = this.realStats(key);
     if (stats) {
@@ -252,6 +263,8 @@ export class VirtualDisk {
         isDirectory: stats.isDirectory(),
         isSymbolicLink: false,
         ino: this.inoFor(key),
+        uid: 0,
+        gid: 0,
       };
     }
     throw new DiskError("ENOENT", `no such file or directory: ${key}`);
@@ -268,6 +281,8 @@ export class VirtualDisk {
         isDirectory: false,
         isSymbolicLink: true,
         ino: this.inoFor(key),
+        uid: 0,
+        gid: 0,
       };
     }
     return this.stat(key, now);

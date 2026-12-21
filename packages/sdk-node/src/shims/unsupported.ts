@@ -32,11 +32,6 @@ function block(target: object, names: string[], prefix: string): void {
  * control and runs can hang or become nondeterministic.
  */
 export function installUnsupported(): void {
-  block(
-    childProcess,
-    ["spawn", "exec", "execFile", "fork"],
-    "child_process",
-  );
   block(workerThreads, ["Worker"], "worker_threads");
   block(cluster, ["fork", "setupPrimary", "setupMaster"], "cluster");
   block(
@@ -44,12 +39,6 @@ export function installUnsupported(): void {
     [
       "watchFile",
       "unwatchFile",
-      "chmod",
-      "chown",
-      "fchmod",
-      "fchown",
-      "lchmod",
-      "lchown",
       "utimes",
       "futimes",
       "lutimes",
@@ -72,10 +61,6 @@ export function installUnsupported(): void {
     fs.promises,
     [
       "watch",
-      "chmod",
-      "chown",
-      "lchmod",
-      "lchown",
       "utimes",
       "lutimes",
       "link",

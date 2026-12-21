@@ -105,8 +105,8 @@ version. Never bump them as part of a product release.
 | --- | --- | --- | --- |
 | `package.json` | `"version": "0.1.0"` | Root workspace version | Yes |
 | `packages/cli/package.json`, `packages/core/package.json`, `packages/protocol/package.json`, `packages/sdk-node/package.json`, `packages/viewer/package.json` | `"version": "0.1.0"` | Per-package version | Yes, all five |
-| `packages/cli/package.json`, `packages/core/package.json`, `packages/sdk-node/package.json`, `packages/viewer/package.json` | `"@groundhog/<pkg>": "0.1.0"` dependency pins | Inter-workspace dependency versions | Yes, keep equal to the package versions |
-| `package-lock.json` | Root and workspace `"version"` fields plus the same `@groundhog/*` pins | Lockfile record of the above | Yes, but only by regenerating (see below) |
+| `packages/cli/package.json`, `packages/core/package.json`, `packages/sdk-node/package.json`, `packages/viewer/package.json` | `"@arinbalyan/groundhog-<pkg>": "0.1.0"` dependency pins | Inter-workspace dependency versions | Yes, keep equal to the package versions |
+| `package-lock.json` | Root and workspace `"version"` fields plus the same `@arinbalyan/groundhog-*` pins | Lockfile record of the above | Yes, but only by regenerating (see below) |
 | `NOTICE` | `Version: 0.1.0`, `Version: 0.1.0 (or the version you used)`, `(Version 0.1.0)` citation example | Distribution/attribution notice | Yes, every occurrence |
 | `CITATION.cff` | `version: "0.1.0"` and `date-released: "2026-12-14"` | Machine-readable citation metadata | Yes; set `date-released` to the release date |
 | `README.md` | `Version 0.1.0. Status: MVP.` and the citation line `version 0.1.0` | User-facing project page | Yes, both |
@@ -138,19 +138,21 @@ the trace version.
 
 1. Choose the new product version (semver) and the release date.
 2. Update every "Yes" row above: root `package.json`; all five
-   `packages/*/package.json` versions; the `@groundhog/*` dependency pins in the
-   workspace package manifests; every occurrence in `NOTICE`; `version` and
-   `date-released` in `CITATION.cff`; both spots in `README.md`; and
-   `docs/product.md`.
+   `packages/*/package.json` versions; the `@arinbalyan/groundhog-*` dependency
+   pins in the workspace package manifests; every occurrence in `NOTICE`;
+   `version` and `date-released` in `CITATION.cff`; both spots in `README.md`;
+   and `docs/product.md`.
 3. Regenerate the lockfile with `npm install --package-lock-only` and check that
    `package-lock.json` now carries the new version and pins.
 4. Re-run the grep from above with the old version and confirm no stale product
    occurrence is left (an occurrence is only acceptable if it is a protocol or
    trace number that happens to match).
 5. Run `npm run build && npm test && npm run test:e2e`.
-6. Commit with `chore(release): vX.Y.Z` referencing the OpenSpec change, tag
-   `vX.Y.Z` after merge, and publish in dependency order: protocol, core,
-   sdk-node, viewer, cli.
+6. Commit with `chore(release): vX.Y.Z` referencing the OpenSpec change and
+   merge to `main`. The Release workflow publishes every workspace version that
+   is not yet on npm, in dependency order (protocol, core, sdk-node, viewer,
+   cli). It needs the `NPM_TOKEN` repository secret; nothing is published by
+   hand.
 
 ### Do not
 
@@ -160,7 +162,7 @@ the trace version.
   artifacts, not just docs.
 - Do not add a new copy of the version string to code or docs; reference the
   package metadata or this table instead.
-- Do not tag a release before the tree is green.
+- Do not merge a release before the tree is green; CI publishes on merge.
 
 ## Commit / PR conventions
 

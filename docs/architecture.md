@@ -2,7 +2,7 @@
 
 Groundhog runs a real Node.js application, unmodified, inside a deterministic
 simulation. The app is a normal child process; everything nondeterministic is
-intercepted by a preload (`@groundhog/sdk-node/register`) and answered by a
+intercepted by a preload (`@arinbalyan/groundhog-sdk-node/register`) and answered by a
 simulation host.
 
 ## Processes
@@ -13,7 +13,7 @@ groundhog CLI
        ├─ virtual clock + event heap + scheduler
        ├─ SimNetwork        (TCP-like, per-message latency/faults)
        ├─ VirtualDisk       (per node; page cache vs durable bytes)
-       └─ child processes   node --require @groundhog/sdk-node/register app.js
+       └─ child processes   node --require @arinbalyan/groundhog-sdk-node/register app.js
              ├─ fd 3  host → SDK control responses
              ├─ fd 4  SDK → host control requests
              └─ fd 5  host → SDK events (drained; grants carry the event)

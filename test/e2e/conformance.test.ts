@@ -1,9 +1,9 @@
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
-import { runScenario } from "@groundhog/core";
-import { parseScenario, type Scenario } from "@groundhog/protocol";
+import { runScenario } from "@arinbalyan/groundhog-core";
+import { parseScenario, type Scenario } from "@arinbalyan/groundhog-protocol";
 
-const sdkRegisterPath = require.resolve("@groundhog/sdk-node/register");
+const sdkRegisterPath = require.resolve("@arinbalyan/groundhog-sdk-node/register");
 
 async function expectDeterministic(scenario: Scenario): Promise<void> {
   const first = await runScenario({ scenario, sdkRegisterPath, seed: 1, quiet: true });
@@ -147,6 +147,23 @@ describe("conformance fixtures", () => {
         maxTimeMs: 5_000,
         cwd,
         nodes: [{ id: "app", command: ["node", "app.js"] }],
+      });
+      await expectDeterministic(scenario);
+    },
+    120_000,
+  );
+
+  it(
+    "runs asynchronous child processes, stdio and IPC deterministically",
+    async () => {
+      const cwd = path.resolve("test/fixtures/child-async");
+      const scenario = parseScenario({
+        name: "child-async-conformance",
+        seed: 1,
+        maxTimeMs: 5_000,
+        cwd,
+        nodes: [{ id: "app", command: ["node", "parent.js"] }],
+        faults: { crash: 0, partition: 0, networkDrop: 0, networkDuplicate: 0, buggify: 0 },
       });
       await expectDeterministic(scenario);
     },

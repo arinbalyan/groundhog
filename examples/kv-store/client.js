@@ -8,7 +8,7 @@
 
 const fs = require("fs");
 const net = require("net");
-const { check } = require("@groundhog/sdk-node");
+const { check } = require("@arinbalyan/groundhog-sdk-node");
 
 const PORT = Number(process.env.KV_PORT || 4000);
 const HOST = process.env.KV_HOST || "127.0.0.1";

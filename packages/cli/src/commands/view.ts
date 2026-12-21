@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
-import { parseTrace } from "@groundhog/protocol";
-import { renderTraceHtml, summarizeTrace } from "@groundhog/viewer";
+import { parseTrace } from "@arinbalyan/groundhog-protocol";
+import { renderTraceHtml, summarizeTrace } from "@arinbalyan/groundhog-viewer";
 import { parseArgs, stringFlag, UsageError } from "../util";
 
 export function viewCommand(args: string[]): number {

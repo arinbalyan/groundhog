@@ -1,12 +1,12 @@
 import * as net from "node:net";
-import { PROTOCOL_VERSION } from "@groundhog/protocol";
+import { PROTOCOL_VERSION } from "@arinbalyan/groundhog-protocol";
 import { buggify, check } from "./api";
 import { grantOf, resultOf, send } from "./channel";
 import { install } from "./install";
 import { dispatchEvent, hasPendingWork, runtime, setPendingWorkListener } from "./state";
 
 /**
- * Preloaded with `node --require @groundhog/sdk-node/register`.
+ * Preloaded with `node --require @arinbalyan/groundhog-sdk-node/register`.
  *
  * Handshake, then drive the app from the host's event grants. Between grants
  * the app's own callbacks, timers and I/O completions run; every shim talks to

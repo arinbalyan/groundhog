@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_FAULTS, type TraceFile } from "@groundhog/protocol";
+import { DEFAULT_FAULTS, type TraceFile } from "@arinbalyan/groundhog-protocol";
 import { renderTraceHtml, summarizeTrace } from "./index";
 
 const trace: TraceFile = {

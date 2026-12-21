@@ -7,7 +7,7 @@
 
 const fs = require("fs");
 const net = require("net");
-const { buggify } = require("@groundhog/sdk-node");
+const { buggify } = require("@arinbalyan/groundhog-sdk-node");
 
 const PORT = Number(process.env.KV_PORT || 4000);
 const LOG = process.env.KV_LOG || "data.log";

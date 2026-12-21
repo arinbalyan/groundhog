@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { runScenario } from "@groundhog/core";
-import { failureSignature, parseTrace, type TraceFile } from "@groundhog/protocol";
+import { runScenario } from "@arinbalyan/groundhog-core";
+import { failureSignature, parseTrace, type TraceFile } from "@arinbalyan/groundhog-protocol";
 import { resolveSdkRegister } from "../sdk";
 import { parseArgs, UsageError } from "../util";
 

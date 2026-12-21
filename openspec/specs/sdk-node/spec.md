@@ -7,7 +7,7 @@ The Node SDK is a preload shim that virtualizes the sources of nondeterminism an
 ## Requirements
 
 ### Requirement: Preload without source changes
-The SDK SHALL be installable with `node --require @groundhog/sdk-node/register app.js` (and an ESM import equivalent) and SHALL patch Node builtins before the application loads. The application source SHALL NOT need edits to run under simulation.
+The SDK SHALL be installable with `node --require @arinbalyan/groundhog-sdk-node/register app.js` (and an ESM import equivalent) and SHALL patch Node builtins before the application loads. The application source SHALL NOT need edits to run under simulation.
 
 #### Scenario: Unmodified app runs
 - **WHEN** an app that uses timers, `fs` and `net` is started with the preload

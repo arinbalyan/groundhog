@@ -33,6 +33,9 @@ export interface FsStat {
   isSymbolicLink: boolean;
   /** Stable, path-derived inode number (real values never enter the trace). */
   ino: number;
+  /** Simulated ownership: always the same ids so traces do not depend on the machine. */
+  uid: number;
+  gid: number;
 }
 
 export type SdkRequest =
@@ -50,6 +53,13 @@ export type SdkRequest =
   | { id: number; op: "net.closeServer"; handle: number }
   | { id: number; op: "dns.lookup"; hostname: string }
   | { id: number; op: "child.run"; command: string[]; cwd?: string; env?: Record<string, string>; input?: string }
+  | { id: number; op: "child.spawn"; handle: number; command: string[]; cwd?: string; env?: Record<string, string>; ipc: boolean }
+  | { id: number; op: "child.write"; handle: number; data: string }
+  | { id: number; op: "child.end"; handle: number }
+  | { id: number; op: "child.kill"; handle: number; signal: string }
+  | { id: number; op: "child.send"; handle: number; message: unknown }
+  | { id: number; op: "child.stdout"; handle: number; data: string }
+  | { id: number; op: "child.stderr"; handle: number; data: string }
   | { id: number; op: "udp.bind"; handle: number; port: number }
   | { id: number; op: "udp.send"; handle: number; host: string; port: number; data: string }
   | { id: number; op: "udp.close"; handle: number }

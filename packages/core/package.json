@@ -1,8 +1,16 @@
 {
-  "name": "@groundhog/core",
+  "name": "@arinbalyan/groundhog-core",
   "version": "0.1.0",
   "description": "Groundhog simulation host: deterministic scheduler, virtual world and shrinker",
   "license": "SEE LICENSE IN LICENSE",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/arinbalyan/groundhog.git",
+    "directory": "packages/core"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": [
@@ -12,6 +20,6 @@
     "build": "tsc -p ."
   },
   "dependencies": {
-    "@groundhog/protocol": "0.1.0"
+    "@arinbalyan/groundhog-protocol": "0.1.0"
   }
 }

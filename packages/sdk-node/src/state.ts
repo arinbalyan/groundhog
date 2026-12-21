@@ -1,4 +1,4 @@
-import type { SimEvent } from "@groundhog/protocol";
+import type { SimEvent } from "@arinbalyan/groundhog-protocol";
 
 export interface RuntimeInfo {
   nodeId: string;

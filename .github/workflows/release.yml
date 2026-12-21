@@ -2,11 +2,16 @@ name: Release
 
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
   id-token: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   publish:
@@ -22,13 +27,21 @@ jobs:
       - run: npm run build
       - run: npm test
       - run: npm run test:e2e
-      - name: Check the tag matches the product version
-        run: |
-          version=$(node -p "require('./package.json').version")
-          test "v$version" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME does not match v$version"; exit 1; }
       - name: Put the license text in every published package
         run: |
           for dir in packages/*; do cp LICENSE NOTICE "$dir/"; done
-      - run: npm publish --workspaces --access public --provenance
+      - name: Publish unpublished package versions in dependency order
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          for dir in packages/protocol packages/core packages/sdk-node packages/viewer packages/cli; do
+            name=$(node -p "require('./$dir/package.json').name")
+            version=$(node -p "require('./$dir/package.json').version")
+            if npm view "$name@$version" version >/dev/null 2>&1; then
+              echo "$name@$version is already published - skipping"
+            else
+              echo "publishing $name@$version"
+              (cd "$dir" && npm publish --access public --provenance)
+            fi
+          done

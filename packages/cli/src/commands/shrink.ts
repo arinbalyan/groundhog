@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
-import { shrinkFailure } from "@groundhog/core";
-import { parseTrace } from "@groundhog/protocol";
+import { shrinkFailure } from "@arinbalyan/groundhog-core";
+import { parseTrace } from "@arinbalyan/groundhog-protocol";
 import { resolveSdkRegister } from "../sdk";
 import { numberFlag, parseArgs, UsageError } from "../util";
 import { writeTraceFile } from "./run";
