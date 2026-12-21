@@ -1,6 +1,6 @@
 {
   "name": "@arinbalyan/groundhog-protocol",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Shared scenario, message and trace contracts for Groundhog",
   "license": "SEE LICENSE IN LICENSE",
   "repository": {

@@ -86,11 +86,11 @@ node packages/cli/bin/groundhog.js view   .groundhog/traces/<trace>.jsonl
 
 This file is the single source of truth for where the product version lives.
 If a file is not listed here, it does not carry the product version. Today the
-product version is `0.1.0`.
+product version is `0.1.1`.
 
 Three independent version numbers exist, and they change for different reasons:
 
-- **Product version** (`0.1.0`): the release version of Groundhog. It appears
+- **Product version** (`0.1.1`): the release version of Groundhog. It appears
   in package metadata, NOTICE, CITATION.cff and the user docs.
 - **Protocol version** (`PROTOCOL_VERSION` in
   `packages/protocol/src/version.ts`): the wire format between host and SDK.
@@ -103,14 +103,14 @@ version. Never bump them as part of a product release.
 
 | Location | Exact field / text | Controls | Update on release? |
 | --- | --- | --- | --- |
-| `package.json` | `"version": "0.1.0"` | Root workspace version | Yes |
-| `packages/cli/package.json`, `packages/core/package.json`, `packages/protocol/package.json`, `packages/sdk-node/package.json`, `packages/viewer/package.json` | `"version": "0.1.0"` | Per-package version | Yes, all five |
-| `packages/cli/package.json`, `packages/core/package.json`, `packages/sdk-node/package.json`, `packages/viewer/package.json` | `"@arinbalyan/groundhog-<pkg>": "0.1.0"` dependency pins | Inter-workspace dependency versions | Yes, keep equal to the package versions |
+| `package.json` | `"version": "0.1.1"` | Root workspace version | Yes |
+| `packages/cli/package.json`, `packages/core/package.json`, `packages/protocol/package.json`, `packages/sdk-node/package.json`, `packages/viewer/package.json` | `"version": "0.1.1"` | Per-package version | Yes, all five |
+| `packages/cli/package.json`, `packages/core/package.json`, `packages/sdk-node/package.json`, `packages/viewer/package.json` | `"@arinbalyan/groundhog-<pkg>": "0.1.1"` dependency pins | Inter-workspace dependency versions | Yes, keep equal to the package versions |
 | `package-lock.json` | Root and workspace `"version"` fields plus the same `@arinbalyan/groundhog-*` pins | Lockfile record of the above | Yes, but only by regenerating (see below) |
-| `NOTICE` | `Version: 0.1.0`, `Version: 0.1.0 (or the version you used)`, `(Version 0.1.0)` citation example | Distribution/attribution notice | Yes, every occurrence |
-| `CITATION.cff` | `version: "0.1.0"` and `date-released: "2026-12-14"` | Machine-readable citation metadata | Yes; set `date-released` to the release date |
-| `README.md` | `Version 0.1.0. Status: MVP.` and the citation line `version 0.1.0` | User-facing project page | Yes, both |
-| `docs/product.md` | `0.1.0 (MVP)` | Product guide | Yes |
+| `NOTICE` | `Version: 0.1.1`, `Version: 0.1.1 (or the version you used)`, `(Version 0.1.1)` citation example | Distribution/attribution notice | Yes, every occurrence |
+| `CITATION.cff` | `version: "0.1.1"` and `date-released: "2026-12-14"` | Machine-readable citation metadata | Yes; set `date-released` to the release date |
+| `README.md` | `Version 0.1.1. Status: MVP.` and the citation line `version 0.1.1` | User-facing project page | Yes, both |
+| `docs/product.md` | `0.1.1 (MVP)` | Product guide | Yes |
 
 Line numbers drift; match the exact text, not a line number. Run
 `grep -rn "0\.1\.0" --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=.git --exclude-dir=.groundhog .`

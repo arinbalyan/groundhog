@@ -1,6 +1,6 @@
 {
   "name": "@arinbalyan/groundhog",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "The groundhog command line",
   "license": "SEE LICENSE IN LICENSE",
   "repository": {
@@ -24,9 +24,9 @@
     "build": "tsc -p ."
   },
   "dependencies": {
-    "@arinbalyan/groundhog-core": "0.1.0",
-    "@arinbalyan/groundhog-protocol": "0.1.0",
-    "@arinbalyan/groundhog-sdk-node": "0.1.0",
-    "@arinbalyan/groundhog-viewer": "0.1.0"
+    "@arinbalyan/groundhog-core": "0.1.1",
+    "@arinbalyan/groundhog-protocol": "0.1.1",
+    "@arinbalyan/groundhog-sdk-node": "0.1.1",
+    "@arinbalyan/groundhog-viewer": "0.1.1"
   }
 }

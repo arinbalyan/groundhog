@@ -1,6 +1,6 @@
 {
   "name": "groundhog",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Deterministic simulation testing for Node.js applications",
   "license": "SEE LICENSE IN LICENSE",

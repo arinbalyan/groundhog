@@ -1,6 +1,6 @@
 {
   "name": "@arinbalyan/groundhog-core",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Groundhog simulation host: deterministic scheduler, virtual world and shrinker",
   "license": "SEE LICENSE IN LICENSE",
   "repository": {
@@ -20,6 +20,6 @@
     "build": "tsc -p ."
   },
   "dependencies": {
-    "@arinbalyan/groundhog-protocol": "0.1.0"
+    "@arinbalyan/groundhog-protocol": "0.1.1"
   }
 }

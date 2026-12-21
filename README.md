@@ -8,7 +8,7 @@ run is a pure function of a scenario and a seed. When something breaks,
 Groundhog records a trace, replays the failure bit-for-bit, and shrinks it to a
 minimal, reproducible case.
 
-Version 0.1.0. Status: MVP.
+Version 0.1.1. Status: MVP.
 
 ## Why
 
@@ -175,4 +175,4 @@ offering it as a hosted service requires a separate commercial license.
 
 Attribution details are in [NOTICE](NOTICE); machine-readable citation metadata
 is in [CITATION.cff](CITATION.cff). When citing, use: Groundhog, Groundhog
-contributors, https://github.com/arinbalyan/groundhog, version 0.1.0.
+contributors, https://github.com/arinbalyan/groundhog, version 0.1.1.

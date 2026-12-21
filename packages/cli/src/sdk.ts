@@ -9,7 +9,12 @@ export function resolveSdkRegister(cwd: string): string {
   try {
     return fromCwd.resolve("@arinbalyan/groundhog-sdk-node/register");
   } catch {
-    // fall through to the workspace layout (running from source without install)
+    // fall through to the CLI's own dependency and then the workspace layout
+  }
+  try {
+    return require.resolve("@arinbalyan/groundhog-sdk-node/register");
+  } catch {
+    // running from source without an install
   }
   const workspace = path.resolve(__dirname, "../../sdk-node/register.js");
   if (existsSync(workspace)) return workspace;

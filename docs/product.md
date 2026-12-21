@@ -7,7 +7,7 @@ disk, injected faults - and makes each run a pure function of a scenario, a
 seed, a fault schedule and a time budget.
 
 The project is at https://github.com/arinbalyan/groundhog. This is version
-0.1.0 (MVP).
+0.1.1 (MVP).
 
 ## The problem
 

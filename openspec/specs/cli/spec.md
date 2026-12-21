@@ -54,7 +54,7 @@ without requiring a scenario or any other argument.
 #### Scenario: Version flag
 
 - **WHEN** the user runs `groundhog --version`
-- **THEN** it prints `groundhog 0.1.0` (or the current product version) and exits 0
+- **THEN** it prints `groundhog 0.1.1` (or the current product version) and exits 0
 
 ### Requirement: Fuzz command
 
