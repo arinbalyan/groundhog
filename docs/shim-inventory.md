@@ -1,6 +1,6 @@
 # Node shim inventory
 
-`@groundhog/sdk-node/register` is preloaded into every simulated process. It
+`@arinbalyan/groundhog-sdk-node/register` is preloaded into every simulated process. It
 replaces the nondeterministic parts of the Node surface with requests to the
 host. Anything not listed here behaves like real Node (and is therefore a
 source of nondeterminism if your app uses it).

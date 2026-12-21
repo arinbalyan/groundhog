@@ -1,6 +1,6 @@
 import * as realFs from "node:fs";
 import * as nodePath from "node:path";
-import type { FsStat } from "@groundhog/protocol";
+import type { FsStat } from "@arinbalyan/groundhog-protocol";
 import { fnv1a } from "./prng";
 
 export class DiskError extends Error {

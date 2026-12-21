@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
-import { runScenario, shrinkFailure } from "@groundhog/core";
-import { parseScenario } from "@groundhog/protocol";
+import { runScenario, shrinkFailure } from "@arinbalyan/groundhog-core";
+import { parseScenario } from "@arinbalyan/groundhog-protocol";
 
 const scenarioPath = path.resolve("examples/kv-store/scenario.json");
 const scenario = parseScenario(JSON.parse(readFileSync(scenarioPath, "utf8")));
@@ -16,7 +16,7 @@ describe("kv-store example", () => {
   it(
     "finds the durability bug and replays it bit-for-bit",
     async () => {
-      const sdkRegisterPath = require.resolve("@groundhog/sdk-node/register");
+      const sdkRegisterPath = require.resolve("@arinbalyan/groundhog-sdk-node/register");
       const first = await runScenario({ scenario, sdkRegisterPath, seed: 1, quiet: true });
       expect(first.status).toBe("failed");
       expect(first.failure?.check).toBe("acknowledged value survives restart");
@@ -38,7 +38,7 @@ describe("kv-store example", () => {
   it(
     "passes the fault-free bounded variant",
     async () => {
-      const sdkRegisterPath = require.resolve("@groundhog/sdk-node/register");
+      const sdkRegisterPath = require.resolve("@arinbalyan/groundhog-sdk-node/register");
       const result = await runScenario({ scenario: passing, sdkRegisterPath, seed: 1, quiet: true });
       expect(result.status).toBe("passed");
       expect(result.failure).toBeUndefined();
@@ -49,7 +49,7 @@ describe("kv-store example", () => {
   it(
     "shrinks the failure while keeping the same signature",
     async () => {
-      const sdkRegisterPath = require.resolve("@groundhog/sdk-node/register");
+      const sdkRegisterPath = require.resolve("@arinbalyan/groundhog-sdk-node/register");
       const first = await runScenario({ scenario, sdkRegisterPath, seed: 1, quiet: true });
       expect(first.status).toBe("failed");
       const shrunk = await shrinkFailure({

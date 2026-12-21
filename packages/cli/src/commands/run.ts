@@ -1,7 +1,7 @@
 import { writeFileSync } from "node:fs";
 import * as path from "node:path";
-import { runScenario, shrinkFailure, type RunResult, type ShrinkResult } from "@groundhog/core";
-import type { TraceFile } from "@groundhog/protocol";
+import { runScenario, shrinkFailure, type RunResult, type ShrinkResult } from "@arinbalyan/groundhog-core";
+import type { TraceFile } from "@arinbalyan/groundhog-protocol";
 import { loadScenario, resolveSdkRegister } from "../sdk";
 import { numberFlag, parseArgs, stringFlag, UsageError } from "../util";
 

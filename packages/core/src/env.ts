@@ -1,4 +1,4 @@
-import type { SimEvent } from "@groundhog/protocol";
+import type { SimEvent } from "@arinbalyan/groundhog-protocol";
 
 /** An event the network wants delivered, before the host stamps seq/time. */
 export type OutboundEvent =

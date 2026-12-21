@@ -20,7 +20,7 @@ import {
   type TraceFile,
   type TraceHeader,
   type TraceResult,
-} from "@groundhog/protocol";
+} from "@arinbalyan/groundhog-protocol";
 import { VirtualClock } from "./clock";
 import { DiskError, VirtualDisk } from "./disk";
 import { BinaryHeap } from "./heap";

@@ -1,8 +1,16 @@
 {
-  "name": "@groundhog/sdk-node",
+  "name": "@arinbalyan/groundhog-sdk-node",
   "version": "0.1.0",
   "description": "Node.js preload shim that virtualizes time, randomness, fs and net for Groundhog",
   "license": "SEE LICENSE IN LICENSE",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/arinbalyan/groundhog.git",
+    "directory": "packages/sdk-node"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": [
@@ -13,6 +21,6 @@
     "build": "tsc -p ."
   },
   "dependencies": {
-    "@groundhog/protocol": "0.1.0"
+    "@arinbalyan/groundhog-protocol": "0.1.0"
   }
 }

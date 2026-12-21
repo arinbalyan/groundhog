@@ -1,5 +1,5 @@
 import * as fs from "node:fs";
-import type { HostResponse, SdkRequest, SimEvent } from "@groundhog/protocol";
+import type { HostResponse, SdkRequest, SimEvent } from "@arinbalyan/groundhog-protocol";
 
 /**
  * Synchronous control channel over two pipe file descriptors.

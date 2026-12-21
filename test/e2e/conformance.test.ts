@@ -1,9 +1,9 @@
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
-import { runScenario } from "@groundhog/core";
-import { parseScenario, type Scenario } from "@groundhog/protocol";
+import { runScenario } from "@arinbalyan/groundhog-core";
+import { parseScenario, type Scenario } from "@arinbalyan/groundhog-protocol";
 
-const sdkRegisterPath = require.resolve("@groundhog/sdk-node/register");
+const sdkRegisterPath = require.resolve("@arinbalyan/groundhog-sdk-node/register");
 
 async function expectDeterministic(scenario: Scenario): Promise<void> {
   const first = await runScenario({ scenario, sdkRegisterPath, seed: 1, quiet: true });

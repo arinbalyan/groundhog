@@ -1,4 +1,4 @@
-import { failureSignature, type Fault, type Scenario } from "@groundhog/protocol";
+import { failureSignature, type Fault, type Scenario } from "@arinbalyan/groundhog-protocol";
 import { runScenario, type RunResult } from "./host";
 
 export interface ShrinkOptions {

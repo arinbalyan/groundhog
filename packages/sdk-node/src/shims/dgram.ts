@@ -1,6 +1,6 @@
 import dgram = require("node:dgram");
 import { EventEmitter } from "node:events";
-import type { SimEvent } from "@groundhog/protocol";
+import type { SimEvent } from "@arinbalyan/groundhog-protocol";
 import { HostRequestError, resultOf, send } from "../channel";
 import { onEvent, release, retain, runtime } from "../state";
 

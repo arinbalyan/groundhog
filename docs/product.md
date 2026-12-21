@@ -56,7 +56,7 @@ The environment the app sees instead of the real machine:
   Writes are visible immediately; `fsync` makes them durable; a crash discards
   everything not durable.
 
-The app is a real child process, preloaded with `@groundhog/sdk-node/register`.
+The app is a real child process, preloaded with `@arinbalyan/groundhog-sdk-node/register`.
 The shim intercepts supported Node APIs and asks the host for answers over a
 control channel, so the app keeps ordinary synchronous and asynchronous
 semantics while the host stays in control of time.

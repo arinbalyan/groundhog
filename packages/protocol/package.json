@@ -1,8 +1,16 @@
 {
-  "name": "@groundhog/protocol",
+  "name": "@arinbalyan/groundhog-protocol",
   "version": "0.1.0",
   "description": "Shared scenario, message and trace contracts for Groundhog",
   "license": "SEE LICENSE IN LICENSE",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/arinbalyan/groundhog.git",
+    "directory": "packages/protocol"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": [

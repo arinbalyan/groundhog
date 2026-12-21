@@ -1,4 +1,4 @@
-import { failureSignature, type TraceFile } from "@groundhog/protocol";
+import { failureSignature, type TraceFile } from "@arinbalyan/groundhog-protocol";
 
 /** Short human-readable lines describing a trace, for terminals and CI logs. */
 export function summarizeTrace(trace: TraceFile): string[] {

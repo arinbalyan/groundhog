@@ -28,7 +28,7 @@ groundhog view   .groundhog/traces/<trace>.jsonl
 - Determinism is a hard requirement: a run is a pure function of
   `(scenario, seed, pinned faults, maxTimeMs)`.
 - The app under test is not modified. The SDK is injected with
-  `node --require @groundhog/sdk-node/register app.js`.
+  `node --require @arinbalyan/groundhog-sdk-node/register app.js`.
 - Host grants one simulated node the right to run at a time; all SDK requests
   are serialized through the host scheduler.
 - Traces are self-contained JSONL: header (scenario, seed, faults), events,

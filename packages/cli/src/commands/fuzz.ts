@@ -1,6 +1,6 @@
 import * as path from "node:path";
-import { runScenario, shrinkFailure, type RunResult } from "@groundhog/core";
-import { failureSignature, type TraceFile } from "@groundhog/protocol";
+import { runScenario, shrinkFailure, type RunResult } from "@arinbalyan/groundhog-core";
+import { failureSignature, type TraceFile } from "@arinbalyan/groundhog-protocol";
 import { loadScenario, resolveSdkRegister } from "../sdk";
 import { FailureGroups } from "../fuzz-groups";
 import { numberFlag, parseArgs, stringFlag, UsageError } from "../util";

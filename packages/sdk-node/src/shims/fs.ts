@@ -2,7 +2,7 @@ import { EventEmitter } from "node:events";
 import fs = require("node:fs");
 import nodePath = require("node:path");
 import stream = require("node:stream");
-import type { FsCall, FsStat } from "@groundhog/protocol";
+import type { FsCall, FsStat } from "@arinbalyan/groundhog-protocol";
 import { resultOf, send } from "../channel";
 
 type PathLike = string | Buffer | URL;

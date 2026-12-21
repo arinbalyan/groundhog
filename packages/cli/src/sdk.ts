@@ -1,19 +1,19 @@
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import * as path from "node:path";
-import { parseScenario, type Scenario } from "@groundhog/protocol";
+import { parseScenario, type Scenario } from "@arinbalyan/groundhog-protocol";
 
 /** Absolute path to the SDK preload entry used by spawned app processes. */
 export function resolveSdkRegister(cwd: string): string {
   const fromCwd = createRequire(path.join(cwd, "__groundhog__.js"));
   try {
-    return fromCwd.resolve("@groundhog/sdk-node/register");
+    return fromCwd.resolve("@arinbalyan/groundhog-sdk-node/register");
   } catch {
     // fall through to the workspace layout (running from source without install)
   }
   const workspace = path.resolve(__dirname, "../../sdk-node/register.js");
   if (existsSync(workspace)) return workspace;
-  throw new Error("cannot locate @groundhog/sdk-node/register; run npm install in the Groundhog repo");
+  throw new Error("cannot locate @arinbalyan/groundhog-sdk-node/register; run npm install in the Groundhog repo");
 }
 
 /**
